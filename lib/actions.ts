@@ -1,0 +1,97 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { hash, randomToken, safeEqual } from "./crypto.ts";
+import { validTimezone } from "./dates.ts";
+import { db } from "./db.ts";
+import { appUrl, env, isDemo } from "./env.ts";
+import { garminToken } from "./providers/garmin.ts";
+import { ReconnectError } from "./providers/http.ts";
+import { authorizeUrl } from "./providers/oauth.ts";
+import { ouraOAuth } from "./providers/oura.ts";
+import { whoopOAuth } from "./providers/whoop.ts";
+import { currentMember, isAdmin, setOAuthState, signIn, signInAdmin } from "./session.ts";
+import { removeConnection, saveConnection, syncMember } from "./sync.ts";
+import type { Member } from "./types.ts";
+
+const need = async () => (isDemo() ? redirect("/") : (await currentMember()) ?? redirect("/"));
+const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+
+export async function join(form: FormData) {
+  if (isDemo()) redirect("/");
+  const [m] = await db()<Member[]>`select * from members where invite_hash = ${hash(text(form, "token"))}`;
+  if (!m) redirect("/");
+  const tz = text(form, "timezone");
+  if (validTimezone(tz)) await db()`update members set timezone = ${tz} where id = ${m.id}`;
+  await signIn(m);
+  redirect("/settings");
+}
+
+export async function startOAuth(form: FormData) {
+  const m = await need();
+  const config = text(form, "provider") === "whoop" ? whoopOAuth : ouraOAuth;
+  const state = randomToken();
+  await setOAuthState({ state, memberId: m.id, provider: config.name });
+  redirect(authorizeUrl(config, state));
+}
+
+export async function connectGarmin(form: FormData) {
+  const m = await need();
+  const apiKey = text(form, "key");
+  if (!/^[\x21-\x7e]{8,4096}$/.test(apiKey)) redirect("/settings?m=badkey");
+  try {
+    await garminToken(apiKey); // proves the key works before it is stored
+  } catch (e) {
+    redirect(e instanceof ReconnectError ? "/settings?m=badkey" : "/settings?m=garmindown");
+  }
+  await saveConnection(m.id, "garmin", { apiKey });
+  redirect((await syncMember(m.id)) === "ok" ? "/settings?m=connected" : "/settings?m=nosync");
+}
+
+export async function disconnect() {
+  const m = await need();
+  await removeConnection(m.id);
+  redirect("/settings?m=disconnected");
+}
+
+export async function saveSharing(form: FormData) {
+  const m = await need();
+  const on = (k: string) => form.get(k) === "on";
+  await db()`update members set share_steps = ${on("steps")}, share_sleep = ${on("sleep")}, share_hrv = ${on("hrv")},
+    share_rhr = ${on("rhr")}, share_weight = ${on("weight")} where id = ${m.id}`;
+  redirect("/settings?m=saved");
+}
+
+// ---- Admin ----
+export async function adminSignIn(form: FormData) {
+  if (isDemo()) redirect("/");
+  const secret = env("ADMIN_SECRET");
+  if (secret.length < 24) throw new Error("ADMIN_SECRET must be at least 24 characters");
+  if (!safeEqual(text(form, "secret"), secret)) redirect("/admin?m=wrong");
+  await signInAdmin();
+  redirect("/admin");
+}
+export type InviteState = { name: string; link: string } | null;
+export async function createInvite(_: InviteState, form: FormData): Promise<InviteState> {
+  if (isDemo() || !(await isAdmin())) redirect("/admin");
+  const token = randomToken(), id = text(form, "id");
+  let name = text(form, "name").slice(0, 40);
+  if (id) {
+    // A new link also signs out every device that used the old one.
+    const [m] = await db()`update members set invite_hash = ${hash(token)}, session_version = session_version + 1 where id = ${id} returning name`;
+    if (!m) return null;
+    name = m.name;
+  } else {
+    if (!name) return null;
+    await db()`insert into members (name, invite_hash) values (${name}, ${hash(token)})`;
+  }
+  revalidatePath("/admin");
+  return { name, link: `${appUrl()}/join/${token}` };
+}
+export async function removeMember(form: FormData) {
+  if (isDemo() || !(await isAdmin())) redirect("/admin");
+  const id = text(form, "id");
+  await removeConnection(id);
+  await db()`delete from members where id = ${id}`;
+  redirect("/admin");
+}

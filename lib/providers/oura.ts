@@ -1,0 +1,52 @@
+import { addDays } from "../dates.ts";
+import type { DayRow } from "../types.ts";
+import { getJson } from "./http.ts";
+import type { OAuthConfig } from "./oauth.ts";
+
+const HOST = process.env.OURA_API_HOST ?? "https://api.ouraring.com";
+export const ouraOAuth: OAuthConfig = {
+  name: "oura",
+  authorize: "https://cloud.ouraring.com/oauth/authorize",
+  token: `${HOST}/oauth/token`,
+  scope: "personal daily",
+};
+
+export function mapOura(raw: { activity: any[]; sleeps: any[]; info: any }, today: string): DayRow[] {
+  const rows = new Map<string, DayRow>();
+  const row = (day: string) => rows.get(day) ?? rows.set(day, { day }).get(day)!;
+  for (const a of raw.activity) if (a.steps != null) row(a.day).steps = a.steps;
+  for (const s of raw.sleeps) {
+    if (s.type !== "long_sleep" || !s.total_sleep_duration) continue; // skips naps and rest
+    const mins = Math.round(s.total_sleep_duration / 60);
+    const r = row(s.day);
+    if ((r.sleep_minutes ?? 0) >= mins) continue;
+    r.sleep_minutes = mins;
+    r.hrv = s.average_hrv ?? null;
+    r.rhr = s.lowest_heart_rate ?? null; // the number Oura shows as resting heart rate
+  }
+  if (raw.info?.weight) row(today).weight_kg = raw.info.weight;
+  return [...rows.values()];
+}
+
+async function all(path: string, from: string, to: string, token: string) {
+  const out: any[] = [];
+  let next: string | undefined;
+  for (let page = 0; page < 10; page++) {
+    const q = new URLSearchParams({ start_date: from, end_date: to, ...(next && { next_token: next }) });
+    const j = await getJson(`${HOST}/v2/usercollection/${path}?${q}`, token);
+    out.push(...(j?.data ?? []));
+    next = j?.next_token;
+    if (!next) break;
+  }
+  return out;
+}
+export async function fetchOura(token: string, from: string, today: string): Promise<DayRow[]> {
+  const to = addDays(today, 1);
+  const [activity, sleeps, info] = await Promise.all([
+    all("daily_activity", from, to, token), all("sleep", from, to, token),
+    getJson(`${HOST}/v2/usercollection/personal_info`, token),
+  ]);
+  return mapOura({ activity, sleeps, info }, today);
+}
+export const revokeOura = (token: string) =>
+  fetch(`${HOST}/oauth/revoke?access_token=${encodeURIComponent(token)}`, { method: "POST", signal: AbortSignal.timeout(8000) });
