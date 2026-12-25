@@ -36,7 +36,7 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
 ## Updating
 
 Opening the board checks everyone's device, then again every five minutes while it is on screen. Anyone checked in the last
-ten minutes is skipped. The numbers are only as fresh as each person's last sync from their device to its own app.
+ten minutes is skipped, or in the last minute if you pull down to refresh. The numbers are only as fresh as each person's last sync from their device to its own app.
 `vercel.json` also runs one sync a day, so scores stay complete if nobody opens it.
 
 ## Security
