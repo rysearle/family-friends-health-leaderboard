@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { amount, AppleInputError, mapApple, nights, steps, wallClock } from "../lib/providers/apple.ts";
+import { amount, AppleInputError, explain, mapApple, nights, steps, tidyNames, wallClock } from "../lib/providers/apple.ts";
 
 const t = (s: string) => wallClock(s)!;
 test("dates: the phone's own clock time, whatever the format", () => {
@@ -41,4 +41,14 @@ test("a whole upload, with old and future days dropped", () => {
 test("mistakes in the shortcut say what to fix", () => {
   assert.throws(() => mapApple({ ...body, steps_source: "iPhone" }, "2026-12-01", "2026-12-31"), (e) => e instanceof AppleInputError && /steps_source has 1/.test(e.message));
   assert.throws(() => mapApple({ hrv_start: "21/12/2026", hrv_value: "4" }, "2026-12-01", "2026-12-31"), /ISO 8601/);
+});
+test("field names survive capitals, spaces and dashes", () => {
+  assert.deepEqual(mapApple(tidyNames({ "Rhr Start ": "2026-12-21T03:00:00-04:00", "RHR-value": "58" }), "2026-12-01", "2026-12-31"), [{ day: "2026-12-21", rhr: 58 }]);
+});
+test("when nothing is usable, it says what arrived", () => {
+  assert.match(explain({}, "2026-12-01"), /no fields/);
+  assert.match(explain({ resting: "58" }, "2026-12-01"), /resting: not a name I know[^]*look like steps_start/);
+  assert.match(explain({ rhr_start: "", rhr_value: "" }, "2026-12-01"), /rhr_start: empty[^]*own Find action/);
+  assert.match(explain({ rhr_start: "2025-01-01T00:00", rhr_value: "58" }, "2026-12-01"), /1 sent, first is "2025-01-01T00:00"[^]*2026-12-01 or later/);
+  assert.match(explain({ rhr_start: { a: 1 } }, "2026-12-01"), /choose Text/);
 });

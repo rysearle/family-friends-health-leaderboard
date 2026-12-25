@@ -38,6 +38,31 @@ export function amount(s: string): number | null {
   const v = Number(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(n) ? n.replaceAll(",", "") : n.replace(",", "."));
   return Number.isFinite(v) ? v : null;
 }
+const FIELDS = ["steps_start", "steps_end", "steps_value", "steps_source", "sleep_start", "sleep_end", "sleep_value", "hrv_start", "hrv_value", "rhr_start", "rhr_value"];
+
+/** Forgives capitals, spaces and dashes in field names, which are easy to get wrong on a phone. */
+export function tidyNames(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).map(([k, v]) => [k.trim().toLowerCase().replace(/[\s-]+/g, "_"), v]));
+}
+
+/** Says what arrived when none of it could be used, so the person can see which step to fix. */
+export function explain(body: Record<string, unknown>, earliest: string): string {
+  const names = Object.keys(body);
+  if (!names.length) return "The request arrived with no fields in it. In Get Contents of URL, set Request Body to JSON and add the fields there.";
+  const lines = names.slice(0, 15).map((k) => {
+    const name = k.slice(0, 30) || "(no name)";
+    if (!FIELDS.includes(k)) return `${name}: not a name I know`;
+    const v = body[k];
+    if (v && typeof v === "object" && !Array.isArray(v)) return `${name}: wrong type, choose Text`;
+    const items = list(v);
+    return items.length ? `${name}: ${items.length} sent, first is "${items[0]!.slice(0, 40)}"` : `${name}: empty`;
+  });
+  const known = names.filter((k) => FIELDS.includes(k));
+  const tip = !known.length ? `Field names should look like ${FIELDS[0]}.`
+    : known.every((k) => !list(body[k]).length) ? "The fields are there but empty. Check each one holds the Health Samples from its own Find action, and that Shortcuts can read Health."
+    : `Readings need to be dated ${earliest} or later, and be sensible numbers.`;
+  return `Nothing could be saved. This is what arrived:\n${lines.join("\n")}\n\n${tip}`;
+}
 const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
 
 function columns(name: string, body: Record<string, unknown>, keys: string[]): string[][] {

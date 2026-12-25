@@ -1,7 +1,7 @@
 import { decrypt, hash, randomToken, safeEqual } from "./crypto.ts";
 import { addDays, todayIn } from "./dates.ts";
 import { db } from "./db.ts";
-import { AppleInputError, mapApple } from "./providers/apple.ts";
+import { AppleInputError, explain, mapApple, tidyNames } from "./providers/apple.ts";
 import { saveConnection } from "./sync.ts";
 import type { DayRow } from "./types.ts";
 
@@ -21,8 +21,9 @@ export async function receiveApple(key: string, read: () => Promise<Record<strin
   if (!c || !safeEqual(decrypt<{ keyHash: string }>(c.secret, memberId!).keyHash, hash(token))) return null;
 
   const today = todayIn(c.timezone);
-  const rows = mapApple(await read(), addDays(today, -45), addDays(today, 1));
-  if (!rows.length) throw new AppleInputError("No Health data arrived. Unlock the phone, and check Shortcuts is allowed to read Health.");
+  const earliest = addDays(today, -45), body = tidyNames(await read());
+  const rows = mapApple(body, earliest, addDays(today, 1));
+  if (!rows.length) throw new AppleInputError(explain(body, earliest));
   const saved = await sql.begin(async (tx) => {
     // A new key or a disconnect while this was being read means it no longer counts.
     const held = await tx`select 1 from connections where member_id = ${memberId!} and secret = ${c.secret} for update`;
