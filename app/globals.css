@@ -5,6 +5,7 @@
   --p0: #e8679f; --p1: #c49014; --p2: #4c9be8; --p3: #3fae6a; --p4: #a07be8; --p5: #e8703a;
 }
 * { box-sizing: border-box; }
+html { overscroll-behavior-y: contain; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 450 1rem/1.5 "Red Hat Display Variable", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 main { max-width: 62rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; }
 h1 { font-size: clamp(2.25rem, 10vw, 3.75rem); line-height: 1.04; letter-spacing: -.035em; font-weight: 500; margin: 0 0 .75rem; text-wrap: balance; overflow-wrap: anywhere; }
@@ -100,4 +101,9 @@ button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 3px solid var(--p2); outline-offset: 2px; }
 .steps { list-style: decimal; padding-left: 1.25rem; }
-@media (prefers-reduced-motion: reduce) { .dial .won { animation: none; } }
+.pull { position: fixed; z-index: 10; left: 50%; top: calc(env(safe-area-inset-top) - 3.25rem); width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--raise); border: 1px solid var(--line); pointer-events: none; transition: transform .25s ease-out, opacity .25s; }
+.pull.dragging { transition: none; }
+.pull svg { display: block; transform: rotate(-90deg); } .pull circle { fill: none; stroke: var(--cream); stroke-width: 3; }
+.pull.spinning svg { animation: spin .9s linear infinite; }
+@keyframes spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
+@media (prefers-reduced-motion: reduce) { .dial .won { animation: none; } .pull.spinning svg { animation-duration: 3s; } }

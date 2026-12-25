@@ -11,10 +11,11 @@ export async function POST(req: Request) {
   const m = await currentMember();
   if (!m) return new Response("Unauthorized", { status: 401 });
   // Keeps "today" right for someone who is travelling.
-  const { timezone } = await req.json().catch(() => ({}));
+  const { timezone, pull } = await req.json().catch(() => ({}));
   if (typeof timezone === "string" && timezone !== m.timezone && validTimezone(timezone)) {
     await db()`update members set timezone = ${timezone} where id = ${m.id}`;
   }
-  const results = await syncStale(10);
+  // Pulling down asks for fresh numbers, so it only waits a minute between checks.
+  const results = await syncStale(pull === true ? 1 : 10);
   return Response.json({ synced: results.filter((r) => r === "ok").length });
 }
