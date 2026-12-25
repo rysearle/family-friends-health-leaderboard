@@ -6,7 +6,7 @@ import { WeekDial } from "@/components/week-dial.tsx";
 import { loadPeople } from "@/lib/data.ts";
 import { isDemo } from "@/lib/env.ts";
 import { samplePeople } from "@/lib/sample.ts";
-import { vital, weekly, type Person, type Race, type RaceRow } from "@/lib/score.ts";
+import { sendsWorkouts, vital, weekly, type Person, type Race, type RaceRow } from "@/lib/score.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hours = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
+const length = (m: number) => (m < 60 ? `${m}m` : hours(m));
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const names = (n: string[]) => (n.length < 3 ? n.join(" and ") : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`);
 const date = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
@@ -21,10 +22,12 @@ const date = (d: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", m
 type Colours = Map<string, number>;
 
 function Standings({ race, colour, unit, finished }: { race: Race; colour: Colours; unit: "day" | "night"; finished: number }) {
-  const show = (n: number) => (race.metric === "steps" ? n.toLocaleString("en") : hours(n));
-  const max = Math.max(1, ...race.rows.map((r) => r.average ?? 0));
+  const workouts = race.metric === "workouts";
+  const show = (n: number) => (race.metric === "steps" ? n.toLocaleString("en") : workouts ? length(n) : hours(n));
+  const max = Math.max(1, ...race.rows.map((r) => r.score ?? 0));
   const sub = (r: RaceRow) => {
     if (r.rank != null) return `${count(r.wins, unit)} won`;
+    if (workouts) return r.counted ? "No workouts yet" : "Not sending workouts";
     if (r.counted) return `Not ranked, only ${r.counted} of ${count(finished, unit)}`;
     return finished ? `No full ${unit}s yet` : "Starts after today";
   };
@@ -33,8 +36,8 @@ function Standings({ race, colour, unit, finished }: { race: Race; colour: Colou
       {race.rows.map((r) => (
         <li key={r.id} data-person={colour.get(r.id)}>
           <span className="who">{r.rank != null && <b>{r.rank}</b>}{r.name} <small>{sub(r)}</small></span>
-          {r.average != null && <strong>{show(r.average)}</strong>}
-          <span className="track" aria-hidden="true"><i style={{ width: `${((r.average ?? 0) / max) * 100}%` }}><Face n={colour.get(r.id)!} /></i></span>
+          {r.score != null && <strong>{show(r.score)}</strong>}
+          <span className="track" aria-hidden="true"><i style={{ width: `${((r.score ?? 0) / max) * 100}%` }}><Face n={colour.get(r.id)!} /></i></span>
         </li>
       ))}
     </ol>
@@ -42,8 +45,8 @@ function Standings({ race, colour, unit, finished }: { race: Race; colour: Colou
 }
 
 function Daily({ race, people, days, finished, colour }: { race: Race; people: Person[]; days: string[]; finished: string[]; colour: Colours }) {
-  const sleep = race.metric === "sleep";
-  const show = (v: number) => (sleep ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : `${(v / 1000).toFixed(1)}k`);
+  const field = ({ steps: "steps", workouts: "workout_minutes", sleep: "sleep_minutes" } as const)[race.metric], sleep = race.metric === "sleep";
+  const show = (v: number) => (race.metric === "workouts" ? (v ? length(v).replace("h ", ":").replace(/(:\d\d)m/, "$1") : "·") : sleep ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : `${(v / 1000).toFixed(1)}k`);
   return (
     <details>
       <summary>{sleep ? "Every night" : "Every day"}</summary>
@@ -54,7 +57,7 @@ function Daily({ race, people, days, finished, colour }: { race: Race; people: P
             <tr key={p.id} data-person={colour.get(p.id)}>
               <th scope="row">{p.name}</th>
               {days.map((d) => {
-                const row = p.days.find((x) => x.day === d), v = d <= p.today ? (sleep ? row?.sleep_minutes : row?.steps) : null;
+                const row = p.days.find((x) => x.day === d), v = d <= p.today ? row?.[field] : null;
                 const won = race.winners[d]?.includes(p.id);
                 return <td key={d} className={won ? "won" : finished.includes(d) ? "" : "open"}>{v == null ? "·" : show(Number(v))}{won && <span className="sr"> won</span>}</td>;
               })}
@@ -77,14 +80,15 @@ function Reading({ p, metric, unit, label, n }: { p: Person; metric: "hrv" | "rh
       <span>{label}</span>
       {v && <strong>{v.value}<small> {unit}</small></strong>}
       {x != null && <span className="usual" aria-hidden="true"><i style={{ left: `${x}%` }}><Face n={n} /></i></span>}
-      <small className="says">{says}{v?.night === "previous" && ", from the night before"}</small>
+      <small className="says">{says}{v?.night === "week" && ", averaged over 7 days"}{v?.night === "previous" && ", from the night before"}</small>
     </li>
   );
 }
 
 export default async function Page() {
   const demo = isDemo();
-  if (!demo && !(await currentMember())) {
+  const me = demo ? null : await currentMember();
+  if (!demo && !me) {
     return <><h1>Family leaderboard</h1><p>Open your invite link to get in. If you have lost it, ask whoever set this up for a new one.</p></>;
   }
   const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();
@@ -93,24 +97,26 @@ export default async function Page() {
   const lead = w.overall.filter((r) => r.rank === 1 && r.points > 0).map((r) => r.name);
   const left = 7 - w.finished.length;
   const connected = people.filter((p) => p.provider);
+  const mine = people.find((p) => p.id === me?.id);
   const top = w.overall.filter((r) => r.rank === 1 && r.points > 0);
   return (
     <>
       {demo && <p className="banner">Sample people and numbers. Nothing is connected yet.</p>}
+      {mine?.provider && mine.provider !== "garmin" && !sendsWorkouts(mine) && <p className="banner">Workouts count now, but yours aren’t coming through. <Link href="/settings">Add them in settings</Link></p>}
       <header className="hero">
-        <WeekDial days={w.days} labels={DAYS} finished={w.finished} today={w.today} steps={w.steps} sleep={w.sleep} colour={colour}
+        <WeekDial days={w.days} labels={DAYS} finished={w.finished} today={w.today} races={[w.steps, w.workouts, w.sleep]} colour={colour}
           names={new Map(people.map((p) => [p.id, p.name]))} leaders={top.map((r) => r.id)} points={top[0]?.points ?? 0} />
         <div>
           <h1>{!lead.length ? "It’s all to play for" : lead.length === 1 ? `${lead[0]} leads` : `${names(lead)} are level`}</h1>
           <p>{date(w.days[0]!)} to {date(w.days[6]!)}, {left === 1 ? "last day" : `${left} days to go`}.{w.lastWeek && ` ${names(w.lastWeek.names)} won last week with ${count(w.lastWeek.points, "point")}${w.lastWeek.names.length > 1 ? " each" : ""}.`}</p>
-          <p className="note">The outer ring is steps and the inner ring is sleep. Win a day and that slice is yours, plus a point. Slices fill once the day is over for everyone.</p>
+          <p className="note">The rings are steps, workouts and sleep, from the outside in. Win a day and that slice is yours, plus a point. Slices fill once the day is over for everyone.</p>
         </div>
       </header>
       <ol className="table">
         {w.overall.map((r) => (
           <li key={r.id} className={r.rank === 1 && r.points > 0 ? "first" : ""}>
             <Face n={colour.get(r.id)!} />
-            <span className="who">{r.name}<small>{r.provider ? `Won ${r.steps} on steps, ${r.sleep} on sleep` : "Not connected"}</small></span>
+            <span className="who">{r.name}<small>{r.provider ? `Steps ${r.steps}, workouts ${r.workouts}, sleep ${r.sleep}` : "Not connected"}</small></span>
             <span className="pts">{r.points}</span>
           </li>
         ))}
@@ -126,14 +132,20 @@ export default async function Page() {
           <Daily race={w.steps} people={people} days={w.days} finished={w.finished} colour={colour} />
         </section>
         <section>
+          <h2>Workouts</h2>
+          <p className="note">Total this week, today included. Walks count as steps instead.</p>
+          <Standings race={w.workouts} colour={colour} unit="day" finished={w.finished.length} />
+          <Daily race={w.workouts} people={people} days={w.days} finished={w.finished} colour={colour} />
+        </section>
+        <section>
           <h2>Sleep</h2>
           <p className="note">Nightly average this week, naps left out</p>
           <Standings race={w.sleep} colour={colour} unit="night" finished={w.finished.length} />
           <Daily race={w.sleep} people={people} days={w.days} finished={w.finished} colour={colour} />
         </section>
-        <section>
+        <section className="wide">
           <h2>Last night</h2>
-          <p className="note">Not a contest. The middle of each line is that person’s own 30-day usual.</p>
+          <p className="note">Not a contest. The middle of each line is that person’s own 30-day usual.{connected.some((p) => p.provider === "apple" && p.share.hrv) && " Apple measures HRV with a different formula, so those numbers can’t be set beside anyone else’s."}</p>
           <ul className="vitals">
             {connected.map((p) => (
               <li key={p.id} data-person={colour.get(p.id)}>

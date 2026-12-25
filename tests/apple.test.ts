@@ -86,3 +86,8 @@ test("marrow: plain days", () => {
 test("odd app data is skipped, not crashed on", () => {
   assert.deepEqual(app({ name: "step_count", data: [null, { qty: 5 }, { date: "x", qty: 5 }, { date: "2026-12-21", qty: "many" }] }, { name: "sleep_analysis" }), []);
 });
+test("health auto export: workouts, without the walk", () => {
+  const w = (name: string, from: string, to: string, duration: number) => ({ id: name, name, start: `2026-12-21 ${from}:00 -0400`, end: `2026-12-21 ${to}:00 -0400`, duration });
+  assert.deepEqual(mapApple({ data: { workouts: [w("Traditional Strength Training", "18:00", "18:50", 2700), w("Outdoor Walk", "08:00", "09:00", 3600), {}, null] } }, "2026-12-01", "2026-12-31"),
+    [{ day: "2026-12-21", workout_minutes: 45 }]);
+});

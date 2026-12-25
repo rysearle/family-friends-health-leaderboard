@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppleConnect } from "@/components/apple-connect.tsx";
+import { AppleConnect, AppleWorkouts } from "@/components/apple-connect.tsx";
 import { Submit } from "@/components/submit.tsx";
 import { connectGarmin, disconnect, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
@@ -22,7 +22,7 @@ const MESSAGE: Record<string, string> = {
   saved: "Saved.",
 };
 const NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin", apple: "Apple Health" };
-const SHARE = [["steps", "Steps"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"]] as const;
+const SHARE = [["steps", "Steps and workouts"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"]] as const;
 
 function minutesAgo(d: Date): string {
   const m = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60_000));
@@ -37,6 +37,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const m = await currentMember();
   if (!m) redirect("/");
   const [c] = await db()`select provider, error, last_synced_at from connections where member_id = ${m.id}`;
+  const [w] = await db()`select 1 from daily where member_id = ${m.id} and workout_minutes is not null limit 1`;
   const message = MESSAGE[(await searchParams).m ?? ""];
   return (
     <>
@@ -51,6 +52,13 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               : c.last_synced_at ? <p>Apple Health is connected. Your iPhone last sent data {minutesAgo(c.last_synced_at)}.</p>
               : <p>Your key is ready. Nothing has arrived from your iPhone yet.</p>}
             {c.provider === "apple" && <details open={!c.last_synced_at}><summary>iPhone setup</summary><AppleConnect url={uploadUrl} shortcut={shortcut} again /></details>}
+            {!w && c.last_synced_at && !c.error && c.provider === "apple" && <div className="banner"><p>Workouts count now. They need a second automation in Health Auto Export.</p><AppleWorkouts url={uploadUrl} /></div>}
+            {!w && c.last_synced_at && !c.error && (c.provider === "whoop" || c.provider === "oura") && (
+              <div className="banner stack">
+                <span>Workouts count now, and {NAME[c.provider]} needs your permission to share them. Your history stays.</span>
+                <form action={startOAuth}><input type="hidden" name="provider" value={c.provider} /><Submit busy="Opening…">Allow workouts</Submit></form>
+              </div>
+            )}
             {c.error === "reconnect" && <p className="banner">{c.provider === "garmin" ? "Garmin no longer accepts your key. Keys expire, so make a new one and paste it below." : `${NAME[c.provider]} signed this app out. Connect again below.`}</p>}
             <form action={disconnect}><Submit quiet busy="Disconnecting…" confirm="This deletes your data from this app. Continue?">Disconnect and delete my data</Submit></form>
           </>

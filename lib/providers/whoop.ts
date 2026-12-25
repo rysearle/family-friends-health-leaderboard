@@ -2,13 +2,14 @@ import { addDays } from "../dates.ts";
 import type { DayRow } from "../types.ts";
 import { getJson } from "./http.ts";
 import type { OAuthConfig } from "./oauth.ts";
+import { everyDay, optional, withWorkouts, workoutMinutes } from "./workouts.ts";
 
 const HOST = process.env.WHOOP_API_HOST ?? "https://api.prod.whoop.com";
 export const whoopOAuth: OAuthConfig = {
   name: "whoop",
   authorize: `${HOST}/oauth/oauth2/auth`,
   token: `${HOST}/oauth/oauth2/token`,
-  scope: "offline read:cycles read:sleep read:recovery",
+  scope: "offline read:cycles read:sleep read:recovery read:workout",
 };
 
 /** Local calendar date of an instant, given an offset such as "-04:00". */
@@ -61,12 +62,16 @@ async function all(path: string, from: string, token: string) {
   }
   return out;
 }
-export async function fetchWhoop(token: string, from: string): Promise<DayRow[]> {
+export const whoopWorkouts = (list: any[]) => workoutMinutes(list.map((w) => ({
+  kind: w.sport_name ?? "", day: localDay(w.start, w.timezone_offset), start: Date.parse(w.start), end: Date.parse(w.end),
+})));
+export async function fetchWhoop(token: string, from: string, today: string): Promise<DayRow[]> {
   const start = addDays(from, -1);
-  const [cycles, sleeps, recoveries] = await Promise.all([
+  const [cycles, sleeps, recoveries, workouts] = await Promise.all([
     all("/v2/cycle", start, token), all("/v2/activity/sleep", start, token), all("/v2/recovery", start, token),
+    optional("whoop workouts", all("/v2/activity/workout", start, token)),
   ]);
-  return mapWhoop({ cycles, sleeps, recoveries });
+  return withWorkouts(mapWhoop({ cycles, sleeps, recoveries }), workouts && everyDay(whoopWorkouts(workouts), from, today));
 }
 export const revokeWhoop = (token: string) =>
   fetch(`${HOST}/developer/v2/user/access`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
