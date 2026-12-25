@@ -21,7 +21,7 @@ const MESSAGE: Record<string, string> = {
   saved: "Saved.",
 };
 const NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin" };
-const SHARE = [["steps", "Steps"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"], ["weight", "Weight"]] as const;
+const SHARE = [["steps", "Steps"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"]] as const;
 
 export default async function Settings({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   if (isDemo()) redirect("/");

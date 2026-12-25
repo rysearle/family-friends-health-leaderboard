@@ -11,7 +11,7 @@ export const ouraOAuth: OAuthConfig = {
   scope: "personal daily",
 };
 
-export function mapOura(raw: { activity: any[]; sleeps: any[]; info: any }, today: string): DayRow[] {
+export function mapOura(raw: { activity: any[]; sleeps: any[] }): DayRow[] {
   const rows = new Map<string, DayRow>();
   const row = (day: string) => rows.get(day) ?? rows.set(day, { day }).get(day)!;
   for (const a of raw.activity) if (a.steps != null) row(a.day).steps = a.steps;
@@ -24,7 +24,6 @@ export function mapOura(raw: { activity: any[]; sleeps: any[]; info: any }, toda
     r.hrv = s.average_hrv ?? null;
     r.rhr = s.lowest_heart_rate ?? null; // the number Oura shows as resting heart rate
   }
-  if (raw.info?.weight) row(today).weight_kg = raw.info.weight;
   return [...rows.values()];
 }
 
@@ -42,11 +41,10 @@ async function all(path: string, from: string, to: string, token: string) {
 }
 export async function fetchOura(token: string, from: string, today: string): Promise<DayRow[]> {
   const to = addDays(today, 1);
-  const [activity, sleeps, info] = await Promise.all([
+  const [activity, sleeps] = await Promise.all([
     all("daily_activity", from, to, token), all("sleep", from, to, token),
-    getJson(`${HOST}/v2/usercollection/personal_info`, token),
   ]);
-  return mapOura({ activity, sleeps, info }, today);
+  return mapOura({ activity, sleeps });
 }
 export const revokeOura = (token: string) =>
   fetch(`${HOST}/oauth/revoke?access_token=${encodeURIComponent(token)}`, { method: "POST", signal: AbortSignal.timeout(8000) });

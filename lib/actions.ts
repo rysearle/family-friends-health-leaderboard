@@ -58,7 +58,7 @@ export async function saveSharing(form: FormData) {
   const m = await need();
   const on = (k: string) => form.get(k) === "on";
   await db()`update members set share_steps = ${on("steps")}, share_sleep = ${on("sleep")}, share_hrv = ${on("hrv")},
-    share_rhr = ${on("rhr")}, share_weight = ${on("weight")} where id = ${m.id}`;
+    share_rhr = ${on("rhr")} where id = ${m.id}`;
   redirect("/settings?m=saved");
 }
 
