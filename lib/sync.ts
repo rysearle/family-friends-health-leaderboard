@@ -9,7 +9,7 @@ import { fetchOura, ouraOAuth, revokeOura } from "./providers/oura.ts";
 import { fetchWhoop, revokeWhoop, whoopOAuth } from "./providers/whoop.ts";
 import type { DayRow, ProviderName } from "./types.ts";
 
-export type Secret = Tokens | { apiKey: string };
+export type Secret = Tokens | { apiKey: string } | { keyHash: string };
 export const HISTORY_DAYS = 40;
 const RECENT_DAYS = 4; // devices upload late, so look back a little every time
 
@@ -28,7 +28,7 @@ export async function saveConnection(memberId: string, provider: ProviderName, s
 export async function removeConnection(memberId: string) {
   const [c] = await db()`delete from connections where member_id = ${memberId} returning provider, secret`;
   await db()`delete from daily where member_id = ${memberId}`;
-  if (!c || c.provider === "garmin") return;
+  if (!c || c.provider === "garmin" || c.provider === "apple") return;
   try {
     const { access } = decrypt<Tokens>(c.secret, memberId);
     await (c.provider === "whoop" ? revokeWhoop : revokeOura)(access);
@@ -42,7 +42,7 @@ export async function syncMember(memberId: string): Promise<"ok" | "busy" | "fai
   const [c] = await sql`
     update connections c set lock_id = ${lock}, lock_until = now() + interval '2 minutes', last_attempt_at = now()
     from members m
-    where m.id = c.member_id and c.member_id = ${memberId} and (c.lock_until is null or c.lock_until < now())
+    where m.id = c.member_id and c.member_id = ${memberId} and c.provider <> 'apple' and (c.lock_until is null or c.lock_until < now())
     returning c.provider, c.secret, c.last_synced_at, m.timezone`;
   if (!c) return "busy";
 
@@ -87,6 +87,7 @@ const daysSince = (d: Date) => Math.floor((Date.now() - d.getTime()) / 86_400_00
 /** Syncs whoever hasn't been tried in `olderThanMinutes`. */
 export async function syncStale(olderThanMinutes: number) {
   const due = await db()`select member_id from connections
-    where last_attempt_at is null or last_attempt_at < now() - ${olderThanMinutes} * interval '1 minute'`;
+    where provider <> 'apple' -- an iPhone sends its own data
+      and (last_attempt_at is null or last_attempt_at < now() - ${olderThanMinutes} * interval '1 minute')`;
   return Promise.all(due.map((d) => syncMember(d.member_id)));
 }

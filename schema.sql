@@ -12,7 +12,7 @@ create table if not exists members (
 );
 create table if not exists connections (
   member_id uuid primary key references members(id) on delete cascade,
-  provider text not null check (provider in ('whoop','oura','garmin')),
+  provider text not null check (provider in ('whoop','oura','garmin','apple')),
   secret text not null,               -- encrypted, see lib/crypto.ts
   last_synced_at timestamptz,
   last_attempt_at timestamptz,
@@ -42,3 +42,7 @@ create table if not exists login_codes (
   hour_started_at timestamptz not null default now(),
   sent_this_hour int not null default 1
 );
+
+-- Apple Health. Safe to run on a database that already has the tables above.
+alter table connections drop constraint if exists connections_provider_check;
+alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','garmin','apple'));

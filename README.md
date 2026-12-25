@@ -1,6 +1,6 @@
 # Family leaderboard
 
-Whoop, Oura and Garmin in one weekly table. Next.js, Postgres, no other services.
+Whoop, Oura, Garmin and Apple Health in one weekly table. Next.js, Postgres, no other services.
 
 ## See it with sample data
 
@@ -23,6 +23,12 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
    - Garmin needs no app. Each person makes a Personal API key and pastes it in.
 5. Add every variable from `.env.example` to Vercel for Production only (previews then show sample data), with `APP_URL` set to the real address, then redeploy.
 6. Open `/admin`, enter `ADMIN_SECRET`, add each person and send them their link.
+
+## Apple Health
+
+Apple has no online service for Health data, so an iPhone sends it with a Shortcut. Build it once with
+[docs/apple-shortcut.md](docs/apple-shortcut.md), then share it with everyone who needs it. It posts to `/api/apple`
+with that person's own key, which can only add data and can't read any.
 
 ## How the scoring works
 

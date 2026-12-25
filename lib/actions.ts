@@ -2,6 +2,7 @@
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { newAppleKey } from "./apple.ts";
 import { hash, randomToken, safeEqual } from "./crypto.ts";
 import { validTimezone } from "./dates.ts";
 import { db } from "./db.ts";
@@ -78,6 +79,10 @@ export async function connectGarmin(form: FormData) {
   }
   await saveConnection(m.id, "garmin", { apiKey });
   redirect((await syncMember(m.id)) === "ok" ? "/settings?m=connected" : "/settings?m=nosync");
+}
+
+export async function connectApple(_: string | null): Promise<string | null> {
+  return newAppleKey((await need()).id);
 }
 
 export async function disconnect() {
