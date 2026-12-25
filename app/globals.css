@@ -107,3 +107,4 @@ button:disabled { opacity: .6; cursor: default; }
 .pull.spinning svg { animation: spin .9s linear infinite; }
 @keyframes spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 @media (prefers-reduced-motion: reduce) { .dial .won { animation: none; } .pull.spinning svg { animation-duration: 3s; } }
+a.button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1.125rem; border-radius: .5rem; font-weight: 600; text-decoration: none; }

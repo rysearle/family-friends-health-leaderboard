@@ -129,7 +129,7 @@ export function steps(rows: { start: number; end: number; value: number; source:
 
 /** Each night's main sleep, on the day it ended. Overlapping trackers count once, and naps are left out. */
 export function nights(rows: { start: number; end: number; stage: string }[]): Map<string, number> {
-  const asleep = merge(rows.filter((r) => /core|deep|rem|asleep/i.test(r.stage) && r.end > r.start).map((r): Span => [r.start, r.end]));
+  const asleep = merge(rows.filter((r) => /core|deep|rem|asleep|unspecified/i.test(r.stage) && r.end > r.start).map((r): Span => [r.start, r.end]));
   const out = new Map<string, number>();
   for (const [from, to] of merge(asleep.map(([a, b]): Span => [a, b]), 120 * MIN)) {
     const mins = Math.round(asleep.filter(([a, b]) => a >= from && b <= to).reduce((n, [a, b]) => n + b - a, 0) / MIN);
@@ -137,6 +137,49 @@ export function nights(rows: { start: number; end: number; stage: string }[]): M
     out.set(day, Math.max(out.get(day) ?? 0, mins));
   }
   return out;
+}
+
+type Point = Record<string, unknown>;
+/** What Health Auto Export and Marrow send: { data: { metrics: [{ name, units, data: [...] }] } } */
+export function appMetrics(body: Record<string, unknown>): { name: string; units: string; data: Point[] }[] | null {
+  const metrics = (body.data as { metrics?: unknown } | null | undefined)?.metrics;
+  if (!Array.isArray(metrics)) return null;
+  return metrics.filter((m) => m && typeof m === "object" && Array.isArray(m.data)).map((m) => ({
+    name: String(m.name ?? ""), units: String(m.units ?? ""), data: m.data.filter((p: unknown) => p && typeof p === "object"),
+  }));
+}
+function fromApp(metrics: NonNullable<ReturnType<typeof appMetrics>>) {
+  if (metrics.reduce((n, m) => n + m.data.length, 0) > MAX_ROWS) throw new AppleInputError("That is too much data at once. Choose fewer days, or group it by day.");
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : typeof v === "string" ? amount(v) : null);
+  const points = (name: RegExp) => metrics.filter((m) => name.test(m.name)).flatMap((m) => m.data.flatMap((p) => {
+    const t = wallClock(text(p.date)), v = num(p.qty);
+    return t == null || v == null ? [] : [{ day: dayOf(t), v }];
+  }));
+  const byDay = (list: { day: string; v: number }[]) => {
+    const out = new Map<string, number[]>();
+    for (const { day, v } of list) out.set(day, [...(out.get(day) ?? []), v]);
+    return out;
+  };
+  const mean = (m: Map<string, number[]>) => new Map([...m].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length]));
+
+  const sleepDays = new Map<string, number>(), segments: { start: number; end: number; stage: string }[] = [];
+  for (const m of metrics.filter((x) => x.name === "sleep_analysis")) {
+    const toMinutes = /^min/i.test(m.units) ? 1 : 60;
+    for (const p of m.data) {
+      const start = wallClock(text(p.startDate ?? p.start)), end = wallClock(text(p.endDate ?? p.end));
+      if (typeof p.value === "string" && start != null && end != null) { segments.push({ start, end, stage: p.value }); continue; }
+      const stages = ["asleep", "core", "deep", "rem"].map((k) => num(p[k]) ?? 0).reduce((a, b) => a + b, 0);
+      const total = num(p.totalSleep) || stages;
+      const woke = wallClock(text(p.sleepEnd)) ?? wallClock(text(p.date));
+      if (total && woke != null) sleepDays.set(dayOf(woke), Math.max(sleepDays.get(dayOf(woke)) ?? 0, total * toMinutes));
+    }
+  }
+  for (const [d, v] of nights(segments)) sleepDays.set(d, Math.max(sleepDays.get(d) ?? 0, v));
+  return {
+    steps: new Map([...byDay(points(/^step_count$/))].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0)])),
+    sleep: sleepDays, hrv: mean(byDay(points(/^heart_rate_variability/))), rhr: mean(byDay(points(/^resting_heart_rate/))),
+  };
 }
 
 export function mapApple(body: Record<string, unknown>, earliest: string, latest: string): DayRow[] {
@@ -162,6 +205,15 @@ export function mapApple(body: Record<string, unknown>, earliest: string, latest
     }
     return new Map([...days].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length]));
   };
+  const metrics = appMetrics(body);
+  if (metrics) {
+    const app = fromApp(metrics);
+    put("steps", app.steps, 1, 200_000);
+    put("sleep_minutes", app.sleep, 1, 1440);
+    put("hrv", app.hrv, 1, 400);
+    put("rhr", app.rhr, 20, 220);
+    return [...rows.values()];
+  }
   put("steps", steps(columns("steps", body, ["start", "end", "value", "source"]).map(([a, b, v, s]) => ({
     start: when("steps", a!, true), end: when("steps", b!, true), value: number("steps", v!), source: s!,
   }))), 1, 200_000);

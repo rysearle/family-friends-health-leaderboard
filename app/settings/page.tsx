@@ -4,7 +4,7 @@ import { AppleConnect } from "@/components/apple-connect.tsx";
 import { Submit } from "@/components/submit.tsx";
 import { connectGarmin, disconnect, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
-import { isDemo } from "@/lib/env.ts";
+import { appUrl, isDemo } from "@/lib/env.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +33,7 @@ function minutesAgo(d: Date): string {
 export default async function Settings({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   if (isDemo()) redirect("/");
   const shortcut = process.env.APPLE_SHORTCUT_URL?.startsWith("https://www.icloud.com/shortcuts/") ? process.env.APPLE_SHORTCUT_URL : null;
+  const uploadUrl = `${appUrl()}/api/apple`;
   const m = await currentMember();
   if (!m) redirect("/");
   const [c] = await db()`select provider, error, last_synced_at from connections where member_id = ${m.id}`;
@@ -49,7 +50,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             {c.provider !== "apple" ? <p>{NAME[c.provider]} is connected.</p>
               : c.last_synced_at ? <p>Apple Health is connected. Your iPhone last sent data {minutesAgo(c.last_synced_at)}.</p>
               : <p>Your key is ready. Nothing has arrived from your iPhone yet.</p>}
-            {c.provider === "apple" && <details open={!c.last_synced_at}><summary>iPhone setup</summary><AppleConnect shortcut={shortcut} again /></details>}
+            {c.provider === "apple" && <details open={!c.last_synced_at}><summary>iPhone setup</summary><AppleConnect url={uploadUrl} shortcut={shortcut} again /></details>}
             {c.error === "reconnect" && <p className="banner">{c.provider === "garmin" ? "Garmin no longer accepts your key. Keys expire, so make a new one and paste it below." : `${NAME[c.provider]} signed this app out. Connect again below.`}</p>}
             <form action={disconnect}><Submit quiet busy="Disconnecting…" confirm="This deletes your data from this app. Continue?">Disconnect and delete my data</Submit></form>
           </>
@@ -73,7 +74,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
                 </form>
               </details>
             )}
-            {!c && <details><summary>Connect iPhone or Apple Watch</summary><AppleConnect shortcut={shortcut} /></details>}
+            {!c && <details><summary>Connect iPhone or Apple Watch</summary><AppleConnect url={uploadUrl} shortcut={shortcut} /></details>}
           </div>
         )}
       </section>
