@@ -29,3 +29,16 @@ create table if not exists daily (
   rhr real,
   primary key (member_id, day)
 );
+
+-- Email login. Safe to run on a database that already has the tables above.
+alter table members add column if not exists email text;
+create unique index if not exists members_email_key on members (lower(email));
+create table if not exists login_codes (
+  member_id uuid primary key references members(id) on delete cascade,
+  code_hash text,                     -- null once used
+  expires_at timestamptz not null,
+  attempts int not null default 0,
+  sent_at timestamptz not null default now(),
+  hour_started_at timestamptz not null default now(),
+  sent_this_hour int not null default 1
+);

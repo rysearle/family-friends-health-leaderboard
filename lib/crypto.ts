@@ -25,7 +25,7 @@ export const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export const randomToken = () => randomBytes(24).toString("base64url");
 export const safeEqual = (a: string, b: string) => timingSafeEqual(Buffer.from(hash(a)), Buffer.from(hash(b)));
 
-const mac = (s: string) => {
+export const mac = (s: string) => {
   const secret = env("APP_SECRET");
   if (secret.length < 32) throw new Error("APP_SECRET must be at least 32 characters");
   return createHmac("sha256", secret).update(s).digest("base64url");

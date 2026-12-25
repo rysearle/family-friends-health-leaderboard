@@ -23,6 +23,18 @@ export async function isAdmin() {
 export async function signInAdmin() {
   (await cookies()).set("admin", seal("admin", true, 3600), opts(3600));
 }
+export async function signOut() {
+  (await cookies()).delete("member");
+}
+/** The address a code was sent to, so only the browser that asked can use it. */
+export async function setLoginEmail(email: string | null) {
+  const jar = await cookies();
+  if (email) jar.set("login", seal("login", email, 900), opts(900));
+  else jar.delete("login");
+}
+export async function loginEmail() {
+  return unseal<string>("login", (await cookies()).get("login")?.value);
+}
 export type OAuthState = { state: string; memberId: string; provider: string };
 export async function setOAuthState(s: OAuthState) {
   (await cookies()).set("oauth", seal("oauth", s, 600), opts(600));

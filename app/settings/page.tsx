@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Submit } from "@/components/submit.tsx";
-import { connectGarmin, disconnect, saveSharing, startOAuth } from "@/lib/actions.ts";
+import { connectGarmin, disconnect, logOut, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
 import { isDemo } from "@/lib/env.ts";
 import { currentMember } from "@/lib/session.ts";
@@ -71,6 +71,11 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           {SHARE.map(([k, label]) => <label key={k} className="check"><input type="checkbox" name={k} defaultChecked={m[`share_${k}`]} />{label}</label>)}
           <Submit busy="Saving…">Save</Submit>
         </form>
+      </section>
+      <section>
+        <h2>Logging in</h2>
+        <p>{m.email ? `To use another device, open the leaderboard there and ask for a code at ${m.email}.` : "To use another device, open your invite link there."}</p>
+        <form action={logOut}><Submit quiet confirm={m.email ? undefined : "You’ll need your invite link to get back in. Log out?"}>Log out on this device</Submit></form>
       </section>
     </>
   );
