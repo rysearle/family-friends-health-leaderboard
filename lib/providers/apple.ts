@@ -1,4 +1,5 @@
 import type { DayRow } from "../types.ts";
+import { workoutMinutes } from "./workouts.ts";
 
 /** The message goes back to the person's phone, so it says what to change. */
 export class AppleInputError extends Error {}
@@ -182,13 +183,25 @@ function fromApp(metrics: NonNullable<ReturnType<typeof appMetrics>>) {
   };
 }
 
+/** Health Auto Export sends these from an automation of their own: { data: { workouts: [{ name, start, end, duration }] } } */
+export function appWorkouts(body: Record<string, unknown>): Map<string, number> | null {
+  const list = (body.data as { workouts?: unknown } | null | undefined)?.workouts;
+  if (!Array.isArray(list)) return null;
+  if (list.length > MAX_ROWS) throw new AppleInputError("That is too much data at once. Choose fewer days.");
+  const text = (v: unknown) => (typeof v === "string" ? v : "");
+  return workoutMinutes(list.flatMap((w) => {
+    const start = wallClock(text(w?.start)), end = wallClock(text(w?.end));
+    return start == null || end == null ? [] : [{ kind: text(w.name), day: dayOf(start), start, end, seconds: typeof w.duration === "number" ? w.duration : null }];
+  }));
+}
+
 export function mapApple(body: Record<string, unknown>, earliest: string, latest: string): DayRow[] {
   const rows = new Map<string, DayRow>();
-  const put = (field: "steps" | "sleep_minutes" | "hrv" | "rhr", days: Map<string, number>, min: number, max: number) => {
+  const put = (field: "steps" | "workout_minutes" | "sleep_minutes" | "hrv" | "rhr", days: Map<string, number>, min: number, max: number) => {
     for (const [day, v] of days) {
       if (day < earliest || day > latest || v < min || v > max) continue;
       const row = rows.get(day) ?? { day };
-      row[field] = field === "steps" || field === "sleep_minutes" ? Math.round(v) : Math.round(v * 10) / 10;
+      row[field] = field === "hrv" || field === "rhr" ? Math.round(v * 10) / 10 : Math.round(v);
       rows.set(day, row);
     }
   };
@@ -205,9 +218,10 @@ export function mapApple(body: Record<string, unknown>, earliest: string, latest
     }
     return new Map([...days].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length]));
   };
-  const metrics = appMetrics(body);
-  if (metrics) {
-    const app = fromApp(metrics);
+  const metrics = appMetrics(body), workouts = appWorkouts(body);
+  if (metrics || workouts) {
+    const app = fromApp(metrics ?? []);
+    put("workout_minutes", workouts ?? new Map(), 1, 1440);
     put("steps", app.steps, 1, 200_000);
     put("sleep_minutes", app.sleep, 1, 1440);
     put("hrv", app.hrv, 1, 400);

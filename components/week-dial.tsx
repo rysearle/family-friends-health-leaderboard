@@ -8,19 +8,19 @@ const at = (r: number, deg: number) => {
 };
 const arc = (r: number, from: number, to: number) => `M${at(r, from)}A${r} ${r} 0 0 1 ${at(r, to)}`;
 
-/** The week as a clock face. Outer ring is steps, inner ring is sleep, and each slice belongs to whoever won that day. */
-export function WeekDial({ days, labels, finished, today, steps, sleep, colour, names, leaders, points }: {
-  days: string[]; labels: string[]; finished: string[]; today: string; steps: Race; sleep: Race;
+/** The week as a clock face. Steps, workouts and sleep from the outside in, and each slice belongs to whoever won that day. */
+export function WeekDial({ days, labels, finished, today, races, colour, names, leaders, points }: {
+  days: string[]; labels: string[]; finished: string[]; today: string; races: Race[];
   colour: Map<string, number>; names: Map<string, string>; leaders: string[]; points: number;
 }) {
   const said = finished.map((d) => {
     const who = (r: Race) => r.winners[d]?.map((id) => names.get(id)).join(" and ") ?? "nobody";
-    return `${labels[days.indexOf(d)]}: ${who(steps)} won steps, ${who(sleep)} won sleep`;
+    return `${labels[days.indexOf(d)]}: ${races.map((r) => `${who(r)} won ${r.metric}`).join(", ")}`;
   }).join(". ");
   return (
     <div className="dial">
       <svg viewBox="-16 -8 372 356" role="img" aria-label={said || "No finished days yet this week"}>
-        {[{ race: steps, r: 134 }, { race: sleep, r: 105 }].map(({ race, r }) => days.map((d, i) => {
+        {races.map((race, ring) => ({ race, r: 136 - ring * 25 })).map(({ race, r }) => days.map((d, i) => {
           const from = i * SLICE - SLICE / 2 + GAP / 2, width = SLICE - GAP;
           const won = race.winners[d] ?? [];
           return (

@@ -30,6 +30,9 @@ create table if not exists daily (
   primary key (member_id, day)
 );
 
+-- Workouts. Safe to run again.
+alter table daily add column if not exists workout_minutes int;
+
 -- Apple Health. Safe to run on a database that already has the tables above.
 alter table connections drop constraint if exists connections_provider_check;
 alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','garmin','apple'));

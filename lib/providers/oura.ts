@@ -2,13 +2,14 @@ import { addDays } from "../dates.ts";
 import type { DayRow } from "../types.ts";
 import { getJson } from "./http.ts";
 import type { OAuthConfig } from "./oauth.ts";
+import { everyDay, optional, withWorkouts, workoutMinutes } from "./workouts.ts";
 
 const HOST = process.env.OURA_API_HOST ?? "https://api.ouraring.com";
 export const ouraOAuth: OAuthConfig = {
   name: "oura",
   authorize: "https://cloud.ouraring.com/oauth/authorize",
   token: `${HOST}/oauth/token`,
-  scope: "personal daily",
+  scope: "personal daily workout",
 };
 
 export function mapOura(raw: { activity: any[]; sleeps: any[] }): DayRow[] {
@@ -39,12 +40,16 @@ async function all(path: string, from: string, to: string, token: string) {
   }
   return out;
 }
+export const ouraWorkouts = (list: any[]) => workoutMinutes(list.map((w) => ({
+  kind: w.activity ?? "", day: w.day, start: Date.parse(w.start_datetime), end: Date.parse(w.end_datetime),
+})));
 export async function fetchOura(token: string, from: string, today: string): Promise<DayRow[]> {
   const to = addDays(today, 1);
-  const [activity, sleeps] = await Promise.all([
+  const [activity, sleeps, workouts] = await Promise.all([
     all("daily_activity", from, to, token), all("sleep", from, to, token),
+    optional("oura workouts", all("workout", from, to, token)),
   ]);
-  return mapOura({ activity, sleeps });
+  return withWorkouts(mapOura({ activity, sleeps }), workouts && everyDay(ouraWorkouts(workouts), from, today));
 }
 export const revokeOura = (token: string) =>
   fetch(`${HOST}/oauth/revoke?access_token=${encodeURIComponent(token)}`, { method: "POST", signal: AbortSignal.timeout(8000) });
