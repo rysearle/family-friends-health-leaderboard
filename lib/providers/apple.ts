@@ -1,0 +1,140 @@
+import type { DayRow } from "../types.ts";
+
+/** The message goes back to the person's phone, so it says what to change. */
+export class AppleInputError extends Error {}
+
+const MIN = 60_000, MAX_ROWS = 20_000;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** Shortcuts turns a list into text with one item per line. Real lists are fine too. */
+function list(v: unknown): string[] {
+  const items = Array.isArray(v) ? v.map(String) : typeof v === "string" || typeof v === "number" ? String(v).split(/\r?\n/) : [];
+  const clean = items.map((s) => s.replace(/[\u00a0\u202f\u2009]/g, " ").trim()).filter(Boolean);
+  if (clean.length > MAX_ROWS) throw new AppleInputError("That is too much data at once. Ask for fewer days.");
+  return clean;
+}
+
+/**
+ * Reads the clock time as written, ignoring any offset. The day a person's own phone shows is the day we want,
+ * and lengths of time come out the same.
+ */
+export function wallClock(s: string): number | null {
+  const iso = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d))?)?/.exec(s);
+  if (iso) return Date.UTC(+iso[1]!, +iso[2]! - 1, +iso[3]!, +(iso[4] ?? 0), +(iso[5] ?? 0), +(iso[6] ?? 0));
+  // "Jan 20, 2026 at 12:18 AM" and "20 Jan 2026 at 00:18", in case the date format was left alone
+  const us = /^([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4}),?(?: at)? (\d{1,2}):(\d\d)(?::\d\d)? ?([ap])?/i.exec(s);
+  const uk = /^(\d{1,2}) ([a-z]{3})[a-z]*\.?,? (\d{4}),?(?: at)? (\d{1,2}):(\d\d)(?::\d\d)? ?([ap])?/i.exec(s);
+  const m = us ? { mon: us[1]!, day: us[2]!, rest: us } : uk ? { mon: uk[2]!, day: uk[1]!, rest: uk } : null;
+  const month = m ? MONTHS.indexOf(m.mon.toLowerCase()) : -1;
+  if (!m || month < 0) return null;
+  let hour = +m.rest[4]!;
+  const half = m.rest[6]?.toLowerCase();
+  if (half) hour = (hour % 12) + (half === "p" ? 12 : 0);
+  return Date.UTC(+m.rest[3]!, month, +m.day, hour, +m.rest[5]!);
+}
+export function amount(s: string): number | null {
+  const n = /^[\d.,]+/.exec(s)?.[0];
+  if (!n) return null;
+  const v = Number(/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(n) ? n.replaceAll(",", "") : n.replace(",", "."));
+  return Number.isFinite(v) ? v : null;
+}
+const dayOf = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+function columns(name: string, body: Record<string, unknown>, keys: string[]): string[][] {
+  const cols = keys.map((k) => list(body[`${name}_${k}`]));
+  if (cols.every((c) => !c.length)) return [];
+  if (cols.some((c) => c.length !== cols[0]!.length)) {
+    throw new AppleInputError(`The ${name} lists don't match: ${keys.map((k, i) => `${name}_${k} has ${cols[i]!.length}`).join(", ")}. Check each field uses the ${name} samples.`);
+  }
+  return cols[0]!.map((_, i) => cols.map((c) => c[i]!));
+}
+function when(name: string, s: string): number {
+  const t = wallClock(s);
+  if (t == null) throw new AppleInputError(`Couldn't read the ${name} date "${s.slice(0, 40)}". Set its date format to ISO 8601 with the time included.`);
+  return t;
+}
+
+type Span = [number, number];
+function merge(spans: Span[], gap = 0): Span[] {
+  const out: Span[] = [];
+  for (const [a, b] of [...spans].sort((x, y) => x[0] - y[0])) {
+    const last = out.at(-1);
+    if (last && a <= last[1] + gap) last[1] = Math.max(last[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+/**
+ * An iPhone and a Watch both count the same walk. Like the Health app, take the Watch first, then add only the
+ * steps other devices counted while it had nothing.
+ */
+export function steps(rows: { start: number; end: number; value: number; source: string }[]): Map<string, number> {
+  const total = new Map<string, number>();
+  for (const r of rows) total.set(r.source, (total.get(r.source) ?? 0) + r.value);
+  const watch = (s: string) => (/watch/i.test(s) ? 1 : 0);
+  const order = [...total.keys()].sort((a, b) => watch(b) - watch(a) || total.get(b)! - total.get(a)!);
+  const days = new Map<string, number>();
+  let covered: Span[] = [];
+  for (const source of order) {
+    const mine = rows.filter((r) => r.source === source);
+    for (const r of mine) {
+      const length = r.end - r.start;
+      let taken = 0;
+      for (const [a, b] of covered) {
+        if (a > r.end) break;
+        taken += length ? Math.max(0, Math.min(b, r.end) - Math.max(a, r.start)) : a <= r.start && r.start <= b ? 1 : 0;
+      }
+      const left = length ? 1 - Math.min(1, taken / length) : taken ? 0 : 1;
+      days.set(dayOf(r.start), (days.get(dayOf(r.start)) ?? 0) + r.value * left);
+    }
+    covered = merge([...covered, ...mine.map((r): Span => [r.start, r.end])]);
+  }
+  return days;
+}
+
+/** Each night's main sleep, on the day it ended. Overlapping trackers count once, and naps are left out. */
+export function nights(rows: { start: number; end: number; stage: string }[]): Map<string, number> {
+  const asleep = merge(rows.filter((r) => /core|deep|rem|asleep/i.test(r.stage) && r.end > r.start).map((r): Span => [r.start, r.end]));
+  const out = new Map<string, number>();
+  for (const [from, to] of merge(asleep.map(([a, b]): Span => [a, b]), 120 * MIN)) {
+    const mins = Math.round(asleep.filter(([a, b]) => a >= from && b <= to).reduce((n, [a, b]) => n + b - a, 0) / MIN);
+    const day = dayOf(to);
+    out.set(day, Math.max(out.get(day) ?? 0, mins));
+  }
+  return out;
+}
+
+export function mapApple(body: Record<string, unknown>, earliest: string, latest: string): DayRow[] {
+  const rows = new Map<string, DayRow>();
+  const put = (field: "steps" | "sleep_minutes" | "hrv" | "rhr", days: Map<string, number>, min: number, max: number) => {
+    for (const [day, v] of days) {
+      if (day < earliest || day > latest || v < min || v > max) continue;
+      const row = rows.get(day) ?? { day };
+      row[field] = field === "steps" || field === "sleep_minutes" ? Math.round(v) : Math.round(v * 10) / 10;
+      rows.set(day, row);
+    }
+  };
+  const number = (name: string, s: string) => {
+    const v = amount(s);
+    if (v == null) throw new AppleInputError(`Couldn't read the ${name} number "${s.slice(0, 40)}". Use the Value of each sample.`);
+    return v;
+  };
+  const average = (name: string) => {
+    const days = new Map<string, number[]>();
+    for (const [start, value] of columns(name, body, ["start", "value"])) {
+      const day = dayOf(when(name, start!));
+      days.set(day, [...(days.get(day) ?? []), number(name, value!)]);
+    }
+    return new Map([...days].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length]));
+  };
+  put("steps", steps(columns("steps", body, ["start", "end", "value", "source"]).map(([a, b, v, s]) => ({
+    start: when("steps", a!), end: when("steps", b!), value: number("steps", v!), source: s!,
+  }))), 1, 200_000);
+  put("sleep_minutes", nights(columns("sleep", body, ["start", "end", "value"]).map(([a, b, s]) => ({
+    start: when("sleep", a!), end: when("sleep", b!), stage: s!,
+  }))), 1, 1440);
+  put("hrv", average("hrv"), 1, 400);
+  put("rhr", average("rhr"), 20, 220);
+  return [...rows.values()];
+}
