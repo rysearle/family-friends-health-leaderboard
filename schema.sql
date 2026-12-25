@@ -8,7 +8,6 @@ create table if not exists members (
   share_sleep boolean not null default true,
   share_hrv boolean not null default true,
   share_rhr boolean not null default true,
-  share_weight boolean not null default false,
   created_at timestamptz not null default now()
 );
 create table if not exists connections (
@@ -28,6 +27,5 @@ create table if not exists daily (
   sleep_minutes int,
   hrv real,
   rhr real,
-  weight_kg real,
   primary key (member_id, day)
 );

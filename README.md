@@ -18,7 +18,7 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
 3. Copy `.env.example` to `.env.local`, fill in `DATABASE_URL`, and run `npm run db:setup`.
 4. Register the two developer apps. Redirect addresses must match exactly:
    - Whoop, https://developer-dashboard.whoop.com: `https://YOUR-APP/api/oauth/whoop`, with scopes
-     `offline read:cycles read:sleep read:recovery read:body_measurement`
+     `offline read:cycles read:sleep read:recovery`
    - Oura, https://cloud.ouraring.com/oauth/applications: `https://YOUR-APP/api/oauth/oura`, with scopes `personal daily`
    - Garmin needs no app. Each person makes a Personal API key and pastes it in.
 5. Add every variable from `.env.example` to Vercel for Production only (previews then show sample data), with `APP_URL` set to the real address, then redeploy.
@@ -26,17 +26,18 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
 
 ## How the scoring works
 
-- It covers the last 7 finished days. Today is left out.
-- Steps and sleep rank on the plain average. Naps are left out.
-- HRV and resting heart rate rank on the change from your own usual, which is the 30 days before that week.
-- Each stat pays 3, 2 and 1 points. Ties share.
-- Weight is off until someone turns it on, and is never ranked. Whoop and Oura only give the current profile
-  weight, so change over time builds up from the day you connect.
+- Weeks run Monday to Sunday and start again at zero.
+- Each finished day gives one point for most steps and one for longest sleep, so there are 14 a week. Ties both score.
+- A day is finished once it has ended for everyone, wherever they are. Today's steps show, but don't score yet.
+- A point needs at least two people with data for that day.
+- The steps and sleep rankings use the average over finished days. You need at least half of them to be ranked.
+- HRV and resting heart rate aren't ranked. Last night's number is compared with that person's own previous 30 days.
 
 ## Updating
 
-`vercel.json` runs one sync a day. Opening the board also refreshes anyone not tried in the last hour.
-For more frequent updates, have any scheduler call `GET /api/cron` with `Authorization: Bearer CRON_SECRET`.
+Opening the board checks everyone's device, then again every five minutes while it is on screen. Anyone checked in the last
+ten minutes is skipped. The numbers are only as fresh as each person's last sync from their device to its own app.
+`vercel.json` also runs one sync a day, so scores stay complete if nobody opens it.
 
 ## Security
 

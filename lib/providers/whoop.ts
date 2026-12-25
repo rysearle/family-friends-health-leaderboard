@@ -8,7 +8,7 @@ export const whoopOAuth: OAuthConfig = {
   name: "whoop",
   authorize: `${HOST}/oauth/oauth2/auth`,
   token: `${HOST}/oauth/oauth2/token`,
-  scope: "offline read:cycles read:sleep read:recovery read:body_measurement",
+  scope: "offline read:cycles read:sleep read:recovery",
 };
 
 /** Local calendar date of an instant, given an offset such as "-04:00". */
@@ -18,9 +18,9 @@ export function localDay(iso: string, offset = "+00:00", addHours = 0): string {
   return new Date(Date.parse(iso) + (mins + addHours * 60) * 60_000).toISOString().slice(0, 10);
 }
 
-type Raw = { cycles: any[]; sleeps: any[]; recoveries: any[]; body: any };
+type Raw = { cycles: any[]; sleeps: any[]; recoveries: any[] };
 
-export function mapWhoop({ cycles, sleeps, recoveries, body }: Raw, today: string): DayRow[] {
+export function mapWhoop({ cycles, sleeps, recoveries }: Raw): DayRow[] {
   const rows = new Map<string, DayRow>();
   const row = (day: string) => rows.get(day) ?? rows.set(day, { day }).get(day)!;
   const dayOfSleep = new Map<string, string>();
@@ -46,8 +46,6 @@ export function mapWhoop({ cycles, sleeps, recoveries, body }: Raw, today: strin
     row(day).hrv = r.score?.hrv_rmssd_milli ?? null;
     row(day).rhr = r.score?.resting_heart_rate ?? null;
   }
-  // WHOOP has no weight history, only the current profile value.
-  if (body?.weight_kilogram) row(today).weight_kg = body.weight_kilogram;
   return [...rows.values()];
 }
 
@@ -63,13 +61,12 @@ async function all(path: string, from: string, token: string) {
   }
   return out;
 }
-export async function fetchWhoop(token: string, from: string, today: string): Promise<DayRow[]> {
+export async function fetchWhoop(token: string, from: string): Promise<DayRow[]> {
   const start = addDays(from, -1);
-  const [cycles, sleeps, recoveries, body] = await Promise.all([
+  const [cycles, sleeps, recoveries] = await Promise.all([
     all("/v2/cycle", start, token), all("/v2/activity/sleep", start, token), all("/v2/recovery", start, token),
-    getJson(`${HOST}/developer/v2/user/measurement/body`, token),
   ]);
-  return mapWhoop({ cycles, sleeps, recoveries, body }, today);
+  return mapWhoop({ cycles, sleeps, recoveries });
 }
 export const revokeWhoop = (token: string) =>
   fetch(`${HOST}/developer/v2/user/access`, { method: "DELETE", headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
