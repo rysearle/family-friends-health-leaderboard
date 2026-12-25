@@ -26,9 +26,12 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
 
 ## Apple Health
 
-Apple has no online service for Health data, so an iPhone sends it with a Shortcut. Build it once with
-[docs/apple-shortcut.md](docs/apple-shortcut.md), then share it with everyone who needs it. It posts to `/api/apple`
-with that person's own key, which can only add data and can't read any.
+Apple has no online service for Health data, so an iPhone has to send it. Each person makes a key in settings, which can only
+add their own data. There are two ways to send it, both to `/api/apple`:
+
+- **An export app.** [Health Auto Export](https://apps.apple.com/app/id1115567069) (paid after a trial) can be set up from
+  the settings page in a couple of taps. [Marrow](https://marrowhealthapp.com) (free) sends the same format, set up by hand.
+- **A Shortcut**, built with [docs/apple-shortcut.md](docs/apple-shortcut.md). Free, but fiddly.
 
 ## How the scoring works
 

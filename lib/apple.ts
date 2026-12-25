@@ -1,7 +1,7 @@
 import { decrypt, hash, randomToken, safeEqual } from "./crypto.ts";
 import { addDays, todayIn } from "./dates.ts";
 import { db } from "./db.ts";
-import { AppleInputError, explain, mapApple, tidyNames } from "./providers/apple.ts";
+import { appMetrics, AppleInputError, explain, mapApple, tidyNames } from "./providers/apple.ts";
 import { saveConnection } from "./sync.ts";
 import type { DayRow } from "./types.ts";
 
@@ -23,7 +23,11 @@ export async function receiveApple(key: string, read: () => Promise<Record<strin
   const today = todayIn(c.timezone);
   const earliest = addDays(today, -45), body = tidyNames(await read());
   const rows = mapApple(body, earliest, addDays(today, 1));
-  if (!rows.length) throw new AppleInputError(explain(body, earliest));
+  if (!rows.length) {
+    // Export apps send a test when they connect, and an empty update when nothing is new. Both are fine.
+    if (appMetrics(body) || ["data", "test", "kind", "rows"].some((k) => k in body)) return "Connected. There was nothing new to save this time.";
+    throw new AppleInputError(explain(body, earliest));
+  }
   const saved = await sql.begin(async (tx) => {
     // A new key or a disconnect while this was being read means it no longer counts.
     const held = await tx`select 1 from connections where member_id = ${memberId!} and secret = ${c.secret} for update`;

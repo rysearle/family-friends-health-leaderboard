@@ -62,3 +62,27 @@ test("steps and sleep need a time, resting heart rate doesn't", () => {
   assert.throws(() => mapApple({ sleep_start: "2026-12-21", sleep_end: "2026-12-21", sleep_value: "Core" }, "2026-12-01", "2026-12-31"), /no time in them/);
   assert.equal(mapApple({ rhr_start: "2026-12-21", rhr_value: "58 count/min" }, "2026-12-01", "2026-12-31")[0]!.rhr, 58);
 });
+const app = (...metrics: object[]) => mapApple({ data: { metrics } }, "2026-12-01", "2026-12-31");
+test("health auto export: daily totals and a night's sleep", () => {
+  assert.deepEqual(app(
+    { name: "step_count", units: "count", data: [{ date: "2026-12-21 00:00:00 -0400", qty: 8500.4, source: "" }] },
+    { name: "heart_rate_variability", units: "ms", data: [{ date: "2026-12-21 00:00:00 -0400", qty: 57.878 }] },
+    { name: "resting_heart_rate", units: "count/min", data: [{ date: "2026-12-21 00:00:00 -0400", qty: 58 }] },
+    { name: "heart_rate", units: "count/min", data: [{ date: "2026-12-21 00:00:00 -0400", Avg: 70, Min: 50, Max: 150 }] },
+    { name: "sleep_analysis", units: "hr", data: [{ date: "2026-12-20 00:00:00 -0400", totalSleep: 7.5, asleep: 0.5, core: 3.5, deep: 1.5, rem: 2, sleepStart: "2026-12-20 23:00:00 -0400", sleepEnd: "2026-12-21 06:30:00 -0400" }] },
+  ), [{ day: "2026-12-21", steps: 8500, sleep_minutes: 450, hrv: 57.9, rhr: 58 }]);
+});
+test("health auto export: hourly steps add up, and sleep stages are pieced together", () => {
+  const seg = (a: string, b: string, value: string) => ({ startDate: `2026-12-21 ${a}:00 -0400`, endDate: `2026-12-21 ${b}:00 -0400`, qty: 1, value });
+  assert.deepEqual(app(
+    { name: "step_count", units: "count", data: [{ date: "2026-12-21 09:00:00 -0400", qty: 1000 }, { date: "2026-12-21 10:00:00 -0400", qty: 500 }] },
+    { name: "sleep_analysis", units: "hr", data: [seg("00:00", "03:00", "Core"), seg("03:00", "03:30", "Awake"), seg("03:30", "06:00", "REM")] },
+  ), [{ day: "2026-12-21", steps: 1500, sleep_minutes: 330 }]);
+});
+test("marrow: plain days", () => {
+  assert.deepEqual(app({ name: "step_count", units: "count", data: [{ date: "2026-12-21", qty: 8746 }] }, { name: "sleep_analysis", units: "h", data: [{ date: "2026-12-21", totalSleep: 7.2, asleep: 7.2, deep: 1.1 }] }),
+    [{ day: "2026-12-21", steps: 8746, sleep_minutes: 432 }]);
+});
+test("odd app data is skipped, not crashed on", () => {
+  assert.deepEqual(app({ name: "step_count", data: [null, { qty: 5 }, { date: "x", qty: 5 }, { date: "2026-12-21", qty: "many" }] }, { name: "sleep_analysis" }), []);
+});
