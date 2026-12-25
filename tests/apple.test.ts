@@ -52,3 +52,13 @@ test("when nothing is usable, it says what arrived", () => {
   assert.match(explain({ rhr_start: "2025-01-01T00:00", rhr_value: "58" }, "2026-12-01"), /1 sent, first is "2025-01-01T00:00"[^]*2026-12-01 or later/);
   assert.match(explain({ rhr_start: { a: 1 } }, "2026-12-01"), /choose Text/);
 });
+test("dates the way a Canadian iPhone writes them", () => {
+  assert.equal(wallClock("2026-11-25, 7:39 AM"), Date.UTC(2026, 10, 25, 7, 39));
+  assert.equal(wallClock("2026-11-25, 7:39 p.m."), Date.UTC(2026, 10, 25, 19, 39));
+  assert.equal(wallClock("2026-11-25 at 12:05\u202fa.m."), Date.UTC(2026, 10, 25, 0, 5));
+  assert.equal(wallClock("2026-11-25, 19:39"), Date.UTC(2026, 10, 25, 19, 39));
+});
+test("steps and sleep need a time, resting heart rate doesn't", () => {
+  assert.throws(() => mapApple({ sleep_start: "2026-12-21", sleep_end: "2026-12-21", sleep_value: "Core" }, "2026-12-01", "2026-12-31"), /no time in them/);
+  assert.equal(mapApple({ rhr_start: "2026-12-21", rhr_value: "58 count/min" }, "2026-12-01", "2026-12-31")[0]!.rhr, 58);
+});

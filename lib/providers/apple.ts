@@ -6,10 +6,13 @@ export class AppleInputError extends Error {}
 const MIN = 60_000, MAX_ROWS = 20_000;
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
+/** Apple puts a narrow space before AM and PM. */
+const plainSpaces = (s: string) => s.replace(/[\u00a0\u202f\u2009]/g, " ");
+
 /** Shortcuts turns a list into text with one item per line. Real lists are fine too. */
 function list(v: unknown): string[] {
   const items = Array.isArray(v) ? v.map(String) : typeof v === "string" || typeof v === "number" ? String(v).split(/\r?\n/) : [];
-  const clean = items.map((s) => s.replace(/[\u00a0\u202f\u2009]/g, " ").trim()).filter(Boolean);
+  const clean = items.map((s) => plainSpaces(s).trim()).filter(Boolean);
   if (clean.length > MAX_ROWS) throw new AppleInputError("That is too much data at once. Ask for fewer days.");
   return clean;
 }
@@ -18,9 +21,14 @@ function list(v: unknown): string[] {
  * Reads the clock time as written, ignoring any offset. The day a person's own phone shows is the day we want,
  * and lengths of time come out the same.
  */
-export function wallClock(s: string): number | null {
-  const iso = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d))?)?/.exec(s);
-  if (iso) return Date.UTC(+iso[1]!, +iso[2]! - 1, +iso[3]!, +(iso[4] ?? 0), +(iso[5] ?? 0), +(iso[6] ?? 0));
+export function wallClock(text: string): number | null {
+  const s = plainSpaces(text);
+  // ISO 8601, and "2026-11-25, 7:39 AM", which is how an iPhone set to Canada writes it
+  const iso = /^(\d{4})-(\d\d)-(\d\d)(?:(?:T|,? at |,? )(\d{1,2}):(\d\d)(?::(\d\d))?(?:[.,]\d+)?(?: ?([ap])\.?m)?)?/i.exec(s);
+  if (iso) {
+    const h = +(iso[4] ?? 0), half = iso[7]?.toLowerCase();
+    return Date.UTC(+iso[1]!, +iso[2]! - 1, +iso[3]!, half ? (h % 12) + (half === "p" ? 12 : 0) : h, +(iso[5] ?? 0), +(iso[6] ?? 0));
+  }
   // "Jan 20, 2026 at 12:18 AM" and "20 Jan 2026 at 00:18", in case the date format was left alone
   const us = /^([a-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4}),?(?: at)? (\d{1,2}):(\d\d)(?::\d\d)? ?([ap])?/i.exec(s);
   const uk = /^(\d{1,2}) ([a-z]{3})[a-z]*\.?,? (\d{4}),?(?: at)? (\d{1,2}):(\d\d)(?::\d\d)? ?([ap])?/i.exec(s);
@@ -73,8 +81,9 @@ function columns(name: string, body: Record<string, unknown>, keys: string[]): s
   }
   return cols[0]!.map((_, i) => cols.map((c) => c[i]!));
 }
-function when(name: string, s: string): number {
+function when(name: string, s: string, needsTime = false): number {
   const t = wallClock(s);
+  if (t != null && needsTime && !/\d:\d\d/.test(s)) throw new AppleInputError(`The ${name} dates have no time in them, like "${s.slice(0, 40)}". Tap the date in that field and turn the time on.`);
   if (t == null) throw new AppleInputError(`Couldn't read the ${name} date "${s.slice(0, 40)}". Set its date format to ISO 8601 with the time included.`);
   return t;
 }
@@ -154,10 +163,10 @@ export function mapApple(body: Record<string, unknown>, earliest: string, latest
     return new Map([...days].map(([d, v]) => [d, v.reduce((a, b) => a + b, 0) / v.length]));
   };
   put("steps", steps(columns("steps", body, ["start", "end", "value", "source"]).map(([a, b, v, s]) => ({
-    start: when("steps", a!), end: when("steps", b!), value: number("steps", v!), source: s!,
+    start: when("steps", a!, true), end: when("steps", b!, true), value: number("steps", v!), source: s!,
   }))), 1, 200_000);
   put("sleep_minutes", nights(columns("sleep", body, ["start", "end", "value"]).map(([a, b, s]) => ({
-    start: when("sleep", a!), end: when("sleep", b!), stage: s!,
+    start: when("sleep", a!, true), end: when("sleep", b!, true), stage: s!,
   }))), 1, 1440);
   put("hrv", average("hrv"), 1, 400);
   put("rhr", average("rhr"), 20, 220);
