@@ -13,6 +13,7 @@ const MESSAGE: Record<string, string> = {
   connected: "Connected. Your last 40 days are in.",
   nosync: "Connected, but your data hasn’t come through yet. It will be tried again automatically.",
   badkey: "Garmin didn’t accept that key. Copy it again, or make a new one.",
+  garminrefused: "Garmin turned the request down. Your key may be fine, so keep it for now.",
   garmindown: "Garmin isn’t answering. Try again in a few minutes.",
   expired: "That sign-in took too long. Please connect again.",
   declined: "You didn’t finish connecting, so nothing was shared.",
@@ -23,17 +24,18 @@ const MESSAGE: Record<string, string> = {
 const NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin" };
 const SHARE = [["steps", "Steps"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"], ["weight", "Weight"]] as const;
 
-export default async function Settings({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
+export default async function Settings({ searchParams }: { searchParams: Promise<{ m?: string; code?: string }> }) {
   if (isDemo()) redirect("/");
   const m = await currentMember();
   if (!m) redirect("/");
   const [c] = await db()`select provider, error from connections where member_id = ${m.id}`;
-  const message = MESSAGE[(await searchParams).m ?? ""];
+  const { m: result, code } = await searchParams;
+  const message = MESSAGE[result ?? ""];
   return (
     <>
       <p><Link href="/">Back to the leaderboard</Link></p>
       <h1>{m.name}</h1>
-      {message && <p className="banner" role="status">{message}</p>}
+      {message && <p className="banner" role="status">{message}{/^\d{3}$/.test(code ?? "") && ` (Error ${code})`}</p>}
       <section>
         <h2>Your device</h2>
         {c && (

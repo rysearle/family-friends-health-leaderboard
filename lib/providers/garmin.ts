@@ -1,13 +1,18 @@
 import { chunks } from "../dates.ts";
 import type { DayRow } from "../types.ts";
-import { call, getJson } from "./http.ts";
+import { call, getJson, ProviderError } from "./http.ts";
 
 const HOST = process.env.GARMIN_API_HOST ?? "https://personal.connectapi.garmin.com";
 
 /** Swaps the Personal API key for a 24-hour token. The reply is the token itself, as plain text. */
 export async function garminToken(apiKey: string): Promise<string> {
-  const res = await call(`${HOST}/personalapitoken-service/personal-api/personal-api-key/token`, {
+  const request = () => call(`${HOST}/personalapitoken-service/personal-api/personal-api-key/token`, {
     method: "POST", headers: { Authorization: `ApiKey ${apiKey}`, Accept: "*/*" },
+  });
+  const res = await request().catch((e) => {
+    // One more go if Garmin was silent or broke. A clear refusal won't change.
+    if (e instanceof ProviderError && (!e.status || e.status >= 500)) return request();
+    throw e;
   });
   return (await res.text()).trim().replace(/^"|"$/g, "");
 }

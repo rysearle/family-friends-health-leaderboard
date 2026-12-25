@@ -6,7 +6,7 @@ import { validTimezone } from "./dates.ts";
 import { db } from "./db.ts";
 import { appUrl, env, isDemo } from "./env.ts";
 import { garminToken } from "./providers/garmin.ts";
-import { ReconnectError } from "./providers/http.ts";
+import { ProviderError, ReconnectError } from "./providers/http.ts";
 import { authorizeUrl } from "./providers/oauth.ts";
 import { ouraOAuth } from "./providers/oura.ts";
 import { whoopOAuth } from "./providers/whoop.ts";
@@ -42,7 +42,10 @@ export async function connectGarmin(form: FormData) {
   try {
     await garminToken(apiKey); // proves the key works before it is stored
   } catch (e) {
-    redirect(e instanceof ReconnectError ? "/settings?m=badkey" : "/settings?m=garmindown");
+    console.error(`connect failed: garmin: ${e instanceof Error ? e.message : "unknown"}`);
+    if (e instanceof ReconnectError) redirect("/settings?m=badkey");
+    const status = e instanceof ProviderError ? e.status : undefined;
+    redirect(status && status < 500 ? `/settings?m=garminrefused&code=${status}` : "/settings?m=garmindown");
   }
   await saveConnection(m.id, "garmin", { apiKey });
   redirect((await syncMember(m.id)) === "ok" ? "/settings?m=connected" : "/settings?m=nosync");
