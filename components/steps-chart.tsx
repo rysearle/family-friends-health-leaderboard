@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { Glyph } from "./glyph.tsx";
 
 type Line = { id: string; name: string; colour: number; values: (number | null)[] };
 const W = 340, H = 170, L = 34, R = 10, T = 10, B = 22;
@@ -26,7 +27,7 @@ export function StepsChart({ lines, days, open }: { lines: Line[]; days: string[
       <figcaption aria-live="polite">
         <b>{days[at]}{at >= open && " so far"}</b>
         <ul className="key">
-          {lines.map((l) => <li key={l.id} data-person={l.colour}><i />{l.name} <strong>{l.values[at]?.toLocaleString("en") ?? "–"}</strong></li>)}
+          {lines.map((l) => <li key={l.id} data-person={l.colour}><Glyph n={l.colour} />{l.name} <strong>{l.values[at]?.toLocaleString("en") ?? "–"}</strong></li>)}
         </ul>
       </figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="slider" tabIndex={0} aria-label="Steps by day" aria-valuemin={0} aria-valuemax={latest} aria-valuenow={at}

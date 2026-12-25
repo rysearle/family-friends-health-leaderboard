@@ -1,8 +1,8 @@
-import "@fontsource-variable/bricolage-grotesque";
+import "@fontsource-variable/red-hat-display";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 export const metadata: Metadata = { title: "Family leaderboard", robots: { index: false } };
-export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#eef2ee" }, { media: "(prefers-color-scheme: dark)", color: "#111a16" }] };
+export const viewport: Viewport = { themeColor: "#1b1917", colorScheme: "dark" };
 export default function Layout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body><main>{children}</main></body></html>;
 }
