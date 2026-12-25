@@ -1,0 +1,47 @@
+import type { Race } from "@/lib/score.ts";
+import { Glyph } from "./glyph.tsx";
+
+const C = 170, SLICE = 360 / 7, GAP = 2.6;
+const at = (r: number, deg: number) => {
+  const a = ((deg - 90) * Math.PI) / 180;
+  return `${(C + r * Math.cos(a)).toFixed(2)} ${(C + r * Math.sin(a)).toFixed(2)}`;
+};
+const arc = (r: number, from: number, to: number) => `M${at(r, from)}A${r} ${r} 0 0 1 ${at(r, to)}`;
+
+/** The week as a clock face. Outer ring is steps, inner ring is sleep, and each slice belongs to whoever won that day. */
+export function WeekDial({ days, labels, finished, today, steps, sleep, colour, names, leaders, points }: {
+  days: string[]; labels: string[]; finished: string[]; today: string; steps: Race; sleep: Race;
+  colour: Map<string, number>; names: Map<string, string>; leaders: string[]; points: number;
+}) {
+  const said = finished.map((d) => {
+    const who = (r: Race) => r.winners[d]?.map((id) => names.get(id)).join(" and ") ?? "nobody";
+    return `${labels[days.indexOf(d)]}: ${who(steps)} won steps, ${who(sleep)} won sleep`;
+  }).join(". ");
+  return (
+    <div className="dial">
+      <svg viewBox="-16 -8 372 356" role="img" aria-label={said || "No finished days yet this week"}>
+        {[{ race: steps, r: 134 }, { race: sleep, r: 105 }].map(({ race, r }) => days.map((d, i) => {
+          const from = i * SLICE - SLICE / 2 + GAP / 2, width = SLICE - GAP;
+          const won = race.winners[d] ?? [];
+          return (
+            <g key={`${race.metric}${d}`}>
+              <path className={d === today ? "slot now" : finished.includes(d) ? "slot past" : "slot"} d={arc(r, from, from + width)} />
+              {won.map((id, k) => ( // a tie shares the slice
+                <path key={id} className="won" data-person={colour.get(id)} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
+                  d={arc(r, from + (width * k) / won.length, from + (width * (k + 1)) / won.length)} />
+              ))}
+            </g>
+          );
+        }))}
+        {labels.map((l, i) => {
+          const [x, y] = at(163, i * SLICE).split(" ");
+          return <text key={l} x={x} y={Number(y) + 4} textAnchor="middle" className={days[i] === today ? "on" : ""}>{l}</text>;
+        })}
+      </svg>
+      <div className="hub">
+        <span className="leaders">{leaders.map((id) => <span key={id} data-person={colour.get(id)}><Glyph n={colour.get(id)!} /></span>)}</span>
+        {leaders.length > 0 && <span><b>{points}</b> {points === 1 ? "point" : "points"}</span>}
+      </div>
+    </div>
+  );
+}
