@@ -10,7 +10,10 @@ const Share = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V
 const More = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth="3" /></svg>;
 const Add = () => <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4" /><path d="M12 8.5v7M8.5 12h7" /></svg>;
 
-/** iPhones only allow this by hand, so they get the steps. Android gets a button. Nobody else sees it. */
+/** Other iPhone browsers add their own name to Safari's, and browsers inside apps leave out "Version" or "Safari". */
+const isSafari = (ua: string) => /iPhone|iPod/.test(ua) && /Version\/\S+ .*Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|OPR\/|GSA\/|DuckDuckGo|Ddg\/|YaBrowser|FBAN|FBAV|Instagram|Line\//.test(ua);
+
+/** iPhones only allow this by hand, so Safari gets the steps. Android gets a button. Nobody else sees it. */
 export function HomeScreen() {
   const [kind, set] = useState<"steps" | "button" | null>(null);
   useEffect(() => {
@@ -19,7 +22,7 @@ export function HomeScreen() {
       try { done = !!localStorage.getItem(DONE); } catch { /* storage is off, so it shows each time */ }
       const opened = matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone;
       if (done || opened) return set(null);
-      set(/iPhone|iPod/.test(navigator.userAgent) ? "steps" : /Android/.test(navigator.userAgent) && (window as Stash).installPrompt ? "button" : null);
+      set(isSafari(navigator.userAgent) ? "steps" : /Android/.test(navigator.userAgent) && (window as Stash).installPrompt ? "button" : null);
     };
     look();
     addEventListener("installready", look);
