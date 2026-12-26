@@ -1,37 +1,45 @@
-import { forgetEmail, requestCode, verifyCode } from "@/lib/actions.ts";
+import { forgetEmail, requestCode } from "@/lib/actions.ts";
+import { APP_NAME, TAGLINE } from "@/lib/messages.ts";
+import { CodeForm, SendAgain } from "./code-form.tsx";
+import { Intro } from "./intro.tsx";
+import { Back, Screen } from "./screen.tsx";
 import { Submit } from "./submit.tsx";
 
 const MESSAGE: Record<string, string> = {
   code: "That code didn’t work. Check it, or ask for a new one if it’s more than 10 minutes old.",
   email: "That doesn’t look like an email address.",
   expired: "That took too long. Ask for a new code.",
+  sent: "A new code is on its way. Only the newest one works.",
 };
-export function Login({ email, message }: { email: string | null; message?: string }) {
+/** `ready` is false until email is set up, when invite links are the only way in. */
+export function Login({ email, message, ready }: { email: string | null; message?: string; ready: boolean }) {
   const said = MESSAGE[message ?? ""];
-  if (!email) {
+  if (!email || !ready) {
     return (
-      <>
-        <h1>Family leaderboard</h1>
-        <p>Enter your email and we’ll send you a code to log in.</p>
-        {said && <p className="banner" role="status">{said}</p>}
-        <form action={requestCode} className="stack">
-          <label>Email<input name="email" type="email" required autoComplete="email" autoCapitalize="none" /></label>
-          <Submit busy="Sending…">Send code</Submit>
-        </form>
-        <p className="note after">First time here? Open the invite link you were sent instead.</p>
-      </>
+      <Screen grid>
+        <Intro title={APP_NAME}>{TAGLINE}</Intro>
+        <div className="foot">
+          {said && <p className="banner" role="status">{said}</p>}
+          {ready ? (
+            <form action={requestCode} className="stack">
+              <label className="line">Email<input name="email" type="email" required autoComplete="email" autoCapitalize="none" placeholder="you@example.com" /></label>
+              <Submit busy="Sending…">Send me a code</Submit>
+            </form>
+          ) : <p>Open your invite link to get in. If you have lost it, ask whoever set this up for a new one.</p>}
+          {ready && <p className="note">First time here? Open the invite link you were sent.</p>}
+        </div>
+      </Screen>
     );
   }
   return (
-    <>
-      <h1>Check your email</h1>
-      <p>If {email} is on the family list, a 6-digit code is on its way. It can take a minute, and may land in junk. If nothing comes, wait a minute, then start again.</p>
+    <Screen back={<form action={forgetEmail}><button className="round" aria-label="Use a different email"><Back /></button></form>}>
+      <div className="ask">
+        <h1>Check your email</h1>
+        <p>If <b>{email}</b> is in the pod, a 6-digit code is on its way. It can take a minute, and may land in junk.</p>
+      </div>
       {said && <p className="banner" role="status">{said}</p>}
-      <form action={verifyCode} className="stack">
-        <label>Code<input className="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} title="6 digits" required autoFocus /></label>
-        <Submit busy="Checking…">Log in</Submit>
-      </form>
-      <form action={forgetEmail} className="stack"><Submit quiet>Start again</Submit></form>
-    </>
+      <CodeForm />
+      <SendAgain email={email} />
+    </Screen>
   );
 }

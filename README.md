@@ -1,4 +1,6 @@
-# Family leaderboard
+# Outstepped
+
+The health and fitness leaderboard for your family and friends.
 
 Whoop, Oura, Garmin and Apple Health in one weekly table. Next.js, Postgres, no other services.
 
@@ -63,7 +65,7 @@ ten minutes is skipped, or in the last minute if you pull down to refresh. The n
 - Tokens and keys are encrypted with `TOKEN_ENCRYPTION_KEY`, which lives only in the environment.
 - People log in with a 6-digit code sent to the email set for them in `/admin`. Codes last 10 minutes, work once, and stop
   after 5 wrong guesses. Each person can get 5 an hour. Needs `RESEND_API_KEY` and `LOGIN_EMAIL_FROM`, such as
-  `Family leaderboard <login@example.com>`.
+  `Outstepped <login@example.com>`.
 - Invite links also log people in, so treat them like passwords. Making a new one signs the old devices out.
 - Stats someone hasn't shared are never sent to the browser.
 - Disconnecting deletes that person's data.
