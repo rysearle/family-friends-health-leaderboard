@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { newAppleKey, newWorkoutsKey } from "./apple.ts";
+import { setCheer } from "./cheers.ts";
 import { hash, randomToken, safeEqual } from "./crypto.ts";
 import { validTimezone } from "./dates.ts";
 import { db } from "./db.ts";
@@ -15,6 +16,7 @@ import { authorizeUrl } from "./providers/oauth.ts";
 import { ouraOAuth } from "./providers/oura.ts";
 import { whoopOAuth } from "./providers/whoop.ts";
 import { currentMember, isAdmin, loginEmail, setLoginEmail, setOAuthState, signIn, signInAdmin, signOut } from "./session.ts";
+import { stopWeekly } from "./stop-email.ts";
 import { removeConnection, saveConnection, syncMember } from "./sync.ts";
 import type { Member } from "./types.ts";
 
@@ -125,6 +127,21 @@ export async function saveSharing(form: FormData) {
   await db()`update members set share_steps = ${on("steps")}, share_sleep = ${on("sleep")}, share_hrv = ${on("hrv")},
     share_rhr = ${on("rhr")} where id = ${m.id}`;
   redirect(joining(form) ? "/welcome?step=device" : "/settings?m=saved");
+}
+
+export async function saveEmails(form: FormData) {
+  const m = await need();
+  await db()`update members set weekly_email = ${form.get("weekly") === "on"} where id = ${m.id}`;
+  redirect("/settings?m=saved");
+}
+export async function stopEmails(form: FormData) {
+  if (isDemo()) redirect("/");
+  redirect((await stopWeekly(text(form, "t"))) ? "/unsubscribe?done=1" : "/unsubscribe");
+}
+export async function cheer(day: unknown, metric: unknown, emoji: unknown, on: unknown): Promise<boolean> {
+  if (isDemo()) return true; // sample data, so it only shows until the page is reloaded
+  const m = await currentMember();
+  return !!m && setCheer(m.id, String(day), String(metric), String(emoji), on === true);
 }
 
 // ---- Admin ----

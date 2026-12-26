@@ -85,7 +85,7 @@ function table(people: Person[], races: Race[]) {
 const WORKOUTS_FROM = "2026-12-21";
 
 /** A day is over once it has ended for everyone, wherever they are. */
-const sharedToday = (people: Person[]) => (people.length ? min(people.map((p) => p.today)) : new Date().toISOString().slice(0, 10));
+export const sharedToday = (people: Person[]) => (people.length ? min(people.map((p) => p.today)) : new Date().toISOString().slice(0, 10));
 
 function weekOf(people: Person[], monday: string, today: string, saved: SavedWeek[] = []) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)), finished = days.filter((d) => d < today);
@@ -108,6 +108,13 @@ export function toSave(people: Person[], saved: SavedWeek[]): SavedWeek[] {
   return Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(monday, -7 * (i + 1)))
     .filter((m) => today >= settles(m) && !saved.some((s) => s.monday === m))
     .map((m) => ({ monday: m, winners: Object.fromEntries(weekOf(people, m, today).scored.map((r) => [r.metric, r.winners])) }));
+}
+
+export type DayWin = { day: string; metric: RaceMetric; ids: string[] };
+/** Each point won on the given days, in the order given. */
+export function dayWins(people: Person[], saved: SavedWeek[], days: string[]): DayWin[] {
+  const today = sharedToday(people);
+  return days.flatMap((day) => weekOf(people, mondayOf(day), today, saved).scored.flatMap((r) => (r.winners[day]?.length ? [{ day, metric: r.metric, ids: r.winners[day]! }] : [])));
 }
 
 /** Finished weeks that somebody won, newest first. */

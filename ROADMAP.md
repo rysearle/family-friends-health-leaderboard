@@ -2,7 +2,7 @@
 
 ## Next
 
-- [ ] A Monday email with last week's result
+- [ ] Beat your usual: a point for passing your own 30-day average
 
 ## Soon
 
@@ -27,4 +27,6 @@
 - [x] New login screens, and joining in three steps
 - [x] A guide for adding it to the Home Screen
 - [x] Past weeks, saved once they settle
+- [x] Reactions to each day's wins
+- [x] A Monday email with last week's result
 - [x] Profiles, with your own name, shape and colour, and a page for each person

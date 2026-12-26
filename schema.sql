@@ -58,6 +58,21 @@ create table if not exists weeks (
   saved_at timestamptz not null default now()
 );
 
+-- Reactions to a day's win. Safe to run again.
+create table if not exists cheers (
+  member_id uuid not null references members(id) on delete cascade, -- who sent it
+  day date not null,
+  metric text not null check (metric in ('steps','workouts','sleep')),
+  emoji text not null,
+  winners text not null,              -- member ids of who had won when it was sent
+  sent_at timestamptz not null default now(),
+  primary key (member_id, day, metric, emoji)
+);
+
+-- The Monday email. Safe to run again.
+alter table members add column if not exists weekly_email boolean not null default true;
+alter table members add column if not exists weekly_sent date; -- the Monday of the last week they were sent
+
 -- Apple Health. Safe to run on a database that already has the tables above.
 alter table connections drop constraint if exists connections_provider_check;
 alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','garmin','apple'));

@@ -54,6 +54,12 @@ add their own data. There are two ways to send it, both to `/api/apple`:
 Everyone can change their own name, shape and colour in settings. Whoever picks first keeps it, and anyone who hasn't picked is
 given whatever is left. Tap a name for that person's last 8 weeks, scored with today's data and sharing choices.
 
+## Reactions and the Monday email
+
+- Anyone can react to a day's win, except their own.
+- `/api/cron` emails last week's result on Mondays to everyone with an email and a connected device. It holds points and no health
+  numbers. People can stop it from the email or in settings. Anyone it couldn't reach is tried once more on Tuesday.
+
 ## Updating
 
 Opening the board checks everyone's device, then again every five minutes while it is on screen. Anyone checked in the last

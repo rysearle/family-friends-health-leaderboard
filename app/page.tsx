@@ -6,13 +6,16 @@ import { Login } from "@/components/login.tsx";
 import { Refresh } from "@/components/refresh.tsx";
 import { StepsChart } from "@/components/steps-chart.tsx";
 import { WeekDial } from "@/components/week-dial.tsx";
+import { Wins, weekday } from "@/components/wins.tsx";
+import { loadCheers } from "@/lib/cheers.ts";
 import { loadPeople } from "@/lib/data.ts";
+import { addDays } from "@/lib/dates.ts";
 import { count, date, names } from "@/lib/format.ts";
 import { looks, type Look } from "@/lib/looks.ts";
 import { isDemo } from "@/lib/env.ts";
-import { samplePeople } from "@/lib/sample.ts";
+import { sampleCheers, samplePeople } from "@/lib/sample.ts";
 import { emailLoginReady } from "@/lib/login.ts";
-import { sendsWorkouts, vital, weekly, type Person } from "@/lib/score.ts";
+import { dayWins, sendsWorkouts, vital, weekly, type Person } from "@/lib/score.ts";
 import { currentMember, loginEmail } from "@/lib/session.ts";
 import { savedWeeks } from "@/lib/weeks.ts";
 
@@ -41,7 +44,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     return <Login ready={emailLoginReady()} email={await loginEmail()} message={(await searchParams).m} />;
   }
   const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();
-  const w = weekly(people, demo ? [] : await savedWeeks());
+  const saved = demo ? [] : await savedWeeks();
+  const w = weekly(people, saved);
+  const latest = addDays(w.today, -1), earlier = w.finished.filter((d) => d !== latest).reverse();
+  const wins = dayWins(people, saved, [latest]), before = dayWins(people, saved, earlier);
+  const cheers = demo ? sampleCheers(wins) : await loadCheers(earlier.at(-1) ?? latest, latest);
   const look = looks(people);
   const lead = w.overall.filter((r) => r.rank === 1 && r.points > 0).map((r) => r.name);
   const left = 7 - w.finished.length;
@@ -64,6 +71,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
         </div>
       </header>
       <Points rows={w.overall} look={look} />
+      {wins.length > 0 && (
+        <section>
+          <h2>{weekday(latest)}’s wins</h2>
+          <Wins {...{ wins, people, look, cheers }} me={me?.id ?? null} />
+          {before.length > 0 && <details><summary>Earlier this week</summary><Wins wins={before} {...{ people, look, cheers }} me={me?.id ?? null} days /></details>}
+        </section>
+      )}
       <div className="boards">
         <section className="wide">
           <h2>Steps</h2>
