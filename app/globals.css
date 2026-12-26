@@ -136,5 +136,6 @@ fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap
 .weeks { font-size: .875rem; } .weeks th, .weeks td { padding: .625rem .125rem; text-align: right; font-weight: 450; white-space: nowrap; }
 .weeks th:first-child { text-align: left; } .weeks thead th { color: var(--soft); font-size: .8125rem; } .weeks tbody tr { border-top: 1px solid var(--line); }
 .weeks .best { color: var(--on-cream); background: var(--cream); border-radius: .375rem; padding: .125rem .4375rem; font-weight: 700; margin-right: -.4375rem; }
-.weeks th:last-child, .weeks td:last-child { padding-right: .4375rem; }
 .facts + .banner { margin: -1.25rem 0 2.5rem; }
+@media (max-width: 23rem) { .weeks { font-size: .8125rem; } .weeks th, .weeks td { padding-inline: 0; } .weeks thead th { font-size: .75rem; } }
+.weeks th:last-child, .weeks td:last-child { padding-right: .4375rem; }
