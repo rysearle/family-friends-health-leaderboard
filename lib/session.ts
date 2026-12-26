@@ -35,7 +35,7 @@ export async function setLoginEmail(email: string | null) {
 export async function loginEmail() {
   return unseal<string>("login", (await cookies()).get("login")?.value);
 }
-export type OAuthState = { state: string; memberId: string; provider: string };
+export type OAuthState = { state: string; memberId: string; provider: string; joining?: boolean };
 export async function setOAuthState(s: OAuthState) {
   (await cookies()).set("oauth", seal("oauth", s, 600), opts(600));
 }

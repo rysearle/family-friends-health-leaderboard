@@ -38,7 +38,12 @@ function Copy({ label, value }: { label: string; value: string }) {
 }
 
 export function AppleConnect({ url, shortcut, again }: { url: string; shortcut: string | null; again?: boolean }) {
-  const [key, action] = useActionState(connectApple, null);
+  const [key, action] = useActionState(connectApple, null), made = again || !!key;
+  const make = (
+    <form action={action}>
+      <Submit quiet={made} busy="Making your key…" confirm={made ? "Your current key will stop working. Continue?" : undefined}>{made ? "Make a new key" : "Make my key"}</Submit>
+    </form>
+  );
   return (
     <div className="stack">
       <p>An app on your iPhone sends your steps, workouts, sleep, HRV and resting heart rate here.</p>
@@ -48,9 +53,7 @@ export function AppleConnect({ url, shortcut, again }: { url: string; shortcut: 
         <li>Tap “Set up daily stats”, check it over and save it. Then come back and do the same with “Set up workouts”. The app sends them separately.</li>
         <li>In the app, open each automation and use its manual upload to send the last 40 days, so you start with some history.</li>
       </ol>
-      <form action={action}>
-        <Submit quiet={again} busy="Making your key…" confirm={again ? "Your current key will stop working. Continue?" : undefined}>{again ? "Make a new key" : "Make my key"}</Submit>
-      </form>
+      {!key && make}
       {key && (
         <>
           <a className="primary button" href={exportAppLink(url, key)}>Set up daily stats</a>
@@ -62,6 +65,7 @@ export function AppleConnect({ url, shortcut, again }: { url: string; shortcut: 
             <Copy label="Authorization header. Shown once, and works like a password." value={`Bearer ${key}`} />
             {shortcut && <p className="note">Or <a href={shortcut} target="_blank" rel="noreferrer">add the leaderboard shortcut</a>, and paste in the part after “Bearer”.</p>}
           </details>
+          {make}
         </>
       )}
     </div>

@@ -90,8 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const demo = isDemo();
   const me = demo ? null : await currentMember();
   if (!demo && !me) {
-    if (emailLoginReady()) return <Login email={await loginEmail()} message={(await searchParams).m} />;
-    return <><h1>Family leaderboard</h1><p>Open your invite link to get in. If you have lost it, ask whoever set this up for a new one.</p></>;
+    return <Login ready={emailLoginReady()} email={await loginEmail()} message={(await searchParams).m} />;
   }
   const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();
   const w = weekly(people);
@@ -104,6 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   return (
     <>
       {demo && <p className="banner">Sample people and numbers. Nothing is connected yet.</p>}
+      {mine && !mine.provider && <p className="banner">You’re in, but not in the running yet. <Link href="/settings">Connect your device</Link></p>}
       {mine?.provider && mine.provider !== "garmin" && !sendsWorkouts(mine) && <p className="banner">Workouts count now, but yours aren’t coming through. <Link href="/settings">Add them in settings</Link></p>}
       <header className="hero">
         <WeekDial days={w.days} labels={DAYS} finished={w.finished} today={w.today} races={[w.steps, w.workouts, w.sleep]} look={look}

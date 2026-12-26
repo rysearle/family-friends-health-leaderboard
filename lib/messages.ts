@@ -1,0 +1,17 @@
+export const APP_NAME = "Family leaderboard";
+export const PROVIDER_NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin", apple: "Apple Health" };
+/** What a page says after a form or a sign-in sends someone back to it with ?m= */
+export const MESSAGE: Record<string, string> = {
+  connected: "Connected. Your last 40 days are in.",
+  nosync: "Connected, but your data hasn’t come through yet. It will be tried again automatically.",
+  badkey: "Garmin didn’t accept that key. Copy it again, or make a new one.",
+  garmindown: "Garmin isn’t answering. Try again in a few minutes.",
+  expired: "That sign-in took too long. Please connect again.",
+  declined: "You didn’t finish connecting, so nothing was shared.",
+  failed: "The sign-in didn’t go through. Please connect again.",
+  disconnected: "Disconnected. Your data has been deleted from this app.",
+  saved: "Saved.",
+  noname: "Add a name first.",
+  nametaken: "Someone else already uses that name, so nothing was saved.",
+  looktaken: "Someone else just picked that look, so nothing was saved. Choose another.",
+};

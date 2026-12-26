@@ -11,10 +11,10 @@ export const maxDuration = 60;
 
 export async function GET(req: NextRequest, { params }: { params: Promise<{ provider: string }> }) {
   if (isDemo()) return new NextResponse("Not available with sample data", { status: 404 });
-  const back = (m: string) => NextResponse.redirect(`${appUrl()}/settings?m=${m}`);
   const { provider } = await params;
   const q = req.nextUrl.searchParams;
   const [saved, member] = [await takeOAuthState(), await currentMember()];
+  const back = (m: string) => NextResponse.redirect(`${appUrl()}/${saved?.joining ? "welcome?step=device&" : "settings?"}m=${m}`);
   const code = q.get("code");
   if (!saved || !member || saved.memberId !== member.id || saved.provider !== provider || !safeEqual(saved.state, q.get("state") ?? "")) return back("expired");
   if (!code) return back("declined");

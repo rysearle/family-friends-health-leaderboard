@@ -20,6 +20,12 @@ import type { Member } from "./types.ts";
 
 const need = async () => (isDemo() ? redirect("/") : (await currentMember()) ?? redirect("/"));
 const text = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const joining = (f: FormData) => text(f, "from") === "welcome";
+/** Someone who hasn't picked a look or connected anything goes through the joining steps first. */
+async function firstPage(m: Member): Promise<string> {
+  const [c] = await db()`select 1 from connections where member_id = ${m.id}`;
+  return c || m.shape != null ? "/" : "/welcome";
+}
 
 export async function join(form: FormData) {
   if (isDemo()) redirect("/");
@@ -28,7 +34,7 @@ export async function join(form: FormData) {
   const tz = text(form, "timezone");
   if (validTimezone(tz)) await db()`update members set timezone = ${tz} where id = ${m.id}`;
   await signIn(m);
-  redirect("/settings");
+  redirect(await firstPage(m));
 }
 
 // ---- Email login ----
@@ -39,7 +45,7 @@ export async function requestCode(form: FormData) {
   await setLoginEmail(email);
   // Sent after the page has answered, so the wait doesn't give away who is on the list.
   after(() => sendCode(email).catch((e) => console.error(`login email failed: ${e instanceof Error ? e.message : "unknown"}`)));
-  redirect("/");
+  redirect(text(form, "again") ? "/?m=sent" : "/");
 }
 export async function verifyCode(form: FormData) {
   if (isDemo()) redirect("/");
@@ -50,7 +56,7 @@ export async function verifyCode(form: FormData) {
   if (!m) redirect("/?m=code");
   await setLoginEmail(null);
   await signIn(m);
-  redirect("/");
+  redirect(await firstPage(m));
 }
 export async function forgetEmail() {
   await setLoginEmail(null);
@@ -65,21 +71,21 @@ export async function startOAuth(form: FormData) {
   const m = await need();
   const config = text(form, "provider") === "whoop" ? whoopOAuth : ouraOAuth;
   const state = randomToken();
-  await setOAuthState({ state, memberId: m.id, provider: config.name });
+  await setOAuthState({ state, memberId: m.id, provider: config.name, joining: joining(form) });
   redirect(authorizeUrl(config, state));
 }
 
 export async function connectGarmin(form: FormData) {
-  const m = await need();
+  const m = await need(), back = joining(form) ? "/welcome?step=device&m=" : "/settings?m=";
   const apiKey = text(form, "key");
-  if (!/^[\x21-\x7e]{8,4096}$/.test(apiKey)) redirect("/settings?m=badkey");
+  if (!/^[\x21-\x7e]{8,4096}$/.test(apiKey)) redirect(`${back}badkey`);
   try {
     await garminToken(apiKey); // proves the key works before it is stored
   } catch (e) {
-    redirect(e instanceof ReconnectError ? "/settings?m=badkey" : "/settings?m=garmindown");
+    redirect(`${back}${e instanceof ReconnectError ? "badkey" : "garmindown"}`);
   }
   await saveConnection(m.id, "garmin", { apiKey });
-  redirect((await syncMember(m.id)) === "ok" ? "/settings?m=connected" : "/settings?m=nosync");
+  redirect(`${back}${(await syncMember(m.id)) === "ok" ? "connected" : "nosync"}`);
 }
 
 export async function connectApple(_: string | null): Promise<string | null> {
@@ -97,9 +103,9 @@ export async function disconnect() {
 }
 
 export async function saveProfile(form: FormData) {
-  const m = await need();
+  const m = await need(), back = joining(form) ? "/welcome?m=" : "/settings?m=";
   const name = text(form, "name").replace(/\s+/g, " ").slice(0, 40).trim();
-  if (!name) redirect("/settings?m=noname");
+  if (!name) redirect(`${back}noname`);
   const picked = (k: string) => (/^\d$/.test(text(form, k)) ? Number(text(form, k)) : -1);
   const look = { shape: picked("shape"), colour: picked("colour") };
   const said = await db().begin(async (tx) => {
@@ -110,7 +116,7 @@ export async function saveProfile(form: FormData) {
     await tx`update members set name = ${name}, shape = ${look.shape}, colour = ${look.colour} where id = ${m.id}`;
     return "saved";
   });
-  redirect(`/settings?m=${said}`);
+  redirect(said === "saved" && joining(form) ? "/welcome?step=share" : `${back}${said}`);
 }
 
 export async function saveSharing(form: FormData) {
@@ -118,7 +124,7 @@ export async function saveSharing(form: FormData) {
   const on = (k: string) => form.get(k) === "on";
   await db()`update members set share_steps = ${on("steps")}, share_sleep = ${on("sleep")}, share_hrv = ${on("hrv")},
     share_rhr = ${on("rhr")} where id = ${m.id}`;
-  redirect("/settings?m=saved");
+  redirect(joining(form) ? "/welcome?step=device" : "/settings?m=saved");
 }
 
 // ---- Admin ----

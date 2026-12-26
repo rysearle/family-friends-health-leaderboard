@@ -24,4 +24,5 @@
 - [x] Apple Health through an export app
 - [x] Workout minutes
 - [x] Login by email code
+- [x] New login screens, and joining in three steps
 - [x] Profiles, with your own name, shape and colour, and a page for each person
