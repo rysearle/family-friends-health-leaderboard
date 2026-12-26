@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleConnect, AppleWorkouts } from "@/components/apple-connect.tsx";
+import { Glyph } from "@/components/glyph.tsx";
 import { Submit } from "@/components/submit.tsx";
-import { connectGarmin, disconnect, logOut, saveSharing, startOAuth } from "@/lib/actions.ts";
+import { connectGarmin, disconnect, logOut, saveProfile, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
 import { appUrl, isDemo } from "@/lib/env.ts";
+import { COLOUR_NAMES, looks, SHAPE_NAMES, taken, type Picks } from "@/lib/looks.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +22,9 @@ const MESSAGE: Record<string, string> = {
   failed: "The sign-in didn’t go through. Please connect again.",
   disconnected: "Disconnected. Your data has been deleted from this app.",
   saved: "Saved.",
+  noname: "Add a name first.",
+  nametaken: "Someone else already uses that name, so nothing was saved.",
+  looktaken: "Someone else just picked that look, so nothing was saved. Choose another.",
 };
 const NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin", apple: "Apple Health" };
 const SHARE = [["steps", "Steps and workouts"], ["sleep", "Sleep"], ["hrv", "HRV"], ["rhr", "Resting heart rate"]] as const;
@@ -38,6 +43,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   if (!m) redirect("/");
   const [c] = await db()`select provider, error, last_synced_at from connections where member_id = ${m.id}`;
   const [w] = await db()`select 1 from daily where member_id = ${m.id} and workout_minutes is not null limit 1`;
+  const everyone = await db()<(Picks & { name: string })[]>`select * from members order by created_at`;
+  const others = everyone.filter((o) => o.id !== m.id), gone = taken(others), look = looks(everyone).get(m.id)!;
   const message = MESSAGE[(await searchParams).m ?? ""];
   return (
     <>
@@ -85,6 +92,30 @@ export default async function Settings({ searchParams }: { searchParams: Promise
             {!c && <details><summary>Connect iPhone or Apple Watch</summary><AppleConnect url={uploadUrl} shortcut={shortcut} /></details>}
           </div>
         )}
+      </section>
+      <section>
+        <h2>Your profile</h2>
+        <p className="note"><Link href={`/person/${m.id}`}>See your page</Link></p>
+        <form action={saveProfile} className="stack look">
+          <label>Name<input name="name" defaultValue={m.name} required maxLength={40} autoComplete="nickname" /></label>
+          {([["shape", "Shape", SHAPE_NAMES], ["colour", "Colour", COLOUR_NAMES]] as const).map(([k, title, options]) => (
+            <fieldset key={k}>
+              <legend>{title}</legend>
+              {options.map((label, n) => {
+                const who = gone[k].has(n) ? others.filter((o) => o[k] === n).map((o) => o.name).join(" and ") : null;
+                return (
+                  <label key={label} className="pick" title={who ? `${who} has this` : label} data-person={k === "colour" ? n : undefined}>
+                    <input type="radio" name={k} value={n} defaultChecked={look[k] === n} disabled={!!who} required />
+                    {k === "shape" ? <Glyph n={n} /> : <i />}
+                    <span className="sr">{label}{who && `, taken by ${who}`}</span>
+                  </label>
+                );
+              })}
+            </fieldset>
+          ))}
+          {(gone.shape.size > 0 || gone.colour.size > 0) && <p className="note">Faded ones are taken.</p>}
+          <Submit busy="Saving…">Save profile</Submit>
+        </form>
       </section>
       <section>
         <h2>What the family can see</h2>

@@ -13,5 +13,6 @@ export type DayRow = {
 };
 export type Member = {
   id: string; name: string; email: string | null; session_version: number; timezone: string;
+  shape?: number | null; colour?: number | null;
   share_steps: boolean; share_sleep: boolean; share_hrv: boolean; share_rhr: boolean;
 };

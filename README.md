@@ -47,6 +47,11 @@ add their own data. There are two ways to send it, both to `/api/apple`:
 - HRV and resting heart rate aren't ranked. Last night's number is compared with that person's own previous 30 days.
   Apple HRV is the average of the last 7 finished days, because Apple Watch readings vary a lot from day to day.
 
+## Profiles
+
+Everyone can change their own name, shape and colour in settings. Whoever picks first keeps it, and anyone who hasn't picked is
+given whatever is left. Tap a name for that person's last 8 weeks, scored with today's data and sharing choices.
+
 ## Updating
 
 Opening the board checks everyone's device, then again every five minutes while it is on screen. Anyone checked in the last

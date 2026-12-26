@@ -1,3 +1,4 @@
+import type { Look } from "@/lib/looks.ts";
 import type { Race } from "@/lib/score.ts";
 import { Glyph } from "./glyph.tsx";
 
@@ -9,9 +10,9 @@ const at = (r: number, deg: number) => {
 const arc = (r: number, from: number, to: number) => `M${at(r, from)}A${r} ${r} 0 0 1 ${at(r, to)}`;
 
 /** The week as a clock face. Steps, workouts and sleep from the outside in, and each slice belongs to whoever won that day. */
-export function WeekDial({ days, labels, finished, today, races, colour, names, leaders, points }: {
+export function WeekDial({ days, labels, finished, today, races, look, names, leaders, points }: {
   days: string[]; labels: string[]; finished: string[]; today: string; races: Race[];
-  colour: Map<string, number>; names: Map<string, string>; leaders: string[]; points: number;
+  look: Map<string, Look>; names: Map<string, string>; leaders: string[]; points: number;
 }) {
   const said = finished.map((d) => {
     const who = (r: Race) => r.winners[d]?.map((id) => names.get(id)).join(" and ") ?? "nobody";
@@ -27,7 +28,7 @@ export function WeekDial({ days, labels, finished, today, races, colour, names, 
             <g key={`${race.metric}${d}`}>
               <path className={d === today ? "slot now" : finished.includes(d) ? "slot past" : "slot"} d={arc(r, from, from + width)} />
               {won.map((id, k) => ( // a tie shares the slice
-                <path key={id} className="won" data-person={colour.get(id)} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
+                <path key={id} className="won" data-person={look.get(id)!.colour} pathLength={1} style={{ animationDelay: `${i * 70}ms` }}
                   d={arc(r, from + (width * k) / won.length, from + (width * (k + 1)) / won.length)} />
               ))}
             </g>
@@ -39,7 +40,7 @@ export function WeekDial({ days, labels, finished, today, races, colour, names, 
         })}
       </svg>
       <div className="hub">
-        <span className="leaders">{leaders.map((id) => <span key={id} data-person={colour.get(id)}><Glyph n={colour.get(id)!} /></span>)}</span>
+        <span className="leaders">{leaders.map((id) => <span key={id} data-person={look.get(id)!.colour}><Glyph n={look.get(id)!.shape} /></span>)}</span>
         {leaders.length > 0 && <span><b>{points}</b> {points === 1 ? "point" : "points"}</span>}
       </div>
     </div>
