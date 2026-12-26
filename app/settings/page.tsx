@@ -49,7 +49,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
               </div>
             )}
             {c.error === "reconnect" && <p className="banner">{c.provider === "garmin" ? "Garmin no longer accepts your key. Keys expire, so make a new one and paste it below." : `${PROVIDER_NAME[c.provider]} signed this app out. Connect again below.`}</p>}
-            <form action={disconnect}><Submit quiet busy="Disconnecting…" confirm="This deletes your data from this app. Continue?">Disconnect and delete my data</Submit></form>
+            <form action={disconnect}><Submit quiet busy="Disconnecting…" confirm="This deletes your numbers from this app. Points from weeks that have settled stay. Continue?">Disconnect and delete my data</Submit></form>
           </>
         )}
         {(!c || c.error === "reconnect") && (
@@ -66,7 +66,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </section>
       <section>
         <h2>What your pod can see</h2>
-        <p className="note">Family and friends in your pod see what you turn on. Anything you leave off isn’t scored.</p>
+        <p className="note">Family and friends in your pod see what you turn on. Anything you leave off isn’t scored from now on. Points from settled weeks stay.</p>
         <form action={saveSharing} className="stack">
           <ShareFields member={m} />
           <Submit busy="Saving…">Save</Submit>

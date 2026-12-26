@@ -68,6 +68,7 @@ ten minutes is skipped, or in the last minute if you pull down to refresh. The n
   `Outstepped <login@example.com>`.
 - Invite links also log people in, so treat them like passwords. Making a new one signs the old devices out.
 - Stats someone hasn't shared are never sent to the browser.
-- Disconnecting deletes that person's data.
+- Disconnecting deletes that person's numbers. Points from settled weeks stay, and hold no health data.
+- A week settles two days after it ends, to allow for late uploads. `/api/cron` then saves who won each day, and nothing changes it.
 
 `npm test` checks the device mappings, scoring and encryption.

@@ -51,6 +51,13 @@ alter table members add column if not exists colour smallint;
 alter table daily add column if not exists workout_minutes int;
 alter table daily add column if not exists long_workouts int;
 
+-- Past weeks. Safe to run again. Who won each day of a settled week, by member id, and no health numbers.
+create table if not exists weeks (
+  monday date primary key,
+  winners jsonb not null,             -- {"steps": {"2026-12-21": ["<member id>"]}, ...}
+  saved_at timestamptz not null default now()
+);
+
 -- Apple Health. Safe to run on a database that already has the tables above.
 alter table connections drop constraint if exists connections_provider_check;
 alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','garmin','apple'));

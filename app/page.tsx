@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { DAYS, Daily, Name, Points, Standings } from "@/components/board.tsx";
 import { Face } from "@/components/glyph.tsx";
 import { HomeScreen } from "@/components/home-screen.tsx";
 import { Login } from "@/components/login.tsx";
@@ -6,70 +7,16 @@ import { Refresh } from "@/components/refresh.tsx";
 import { StepsChart } from "@/components/steps-chart.tsx";
 import { WeekDial } from "@/components/week-dial.tsx";
 import { loadPeople } from "@/lib/data.ts";
-import { count, date, hours, length, names } from "@/lib/format.ts";
+import { count, date, names } from "@/lib/format.ts";
 import { looks, type Look } from "@/lib/looks.ts";
 import { isDemo } from "@/lib/env.ts";
 import { samplePeople } from "@/lib/sample.ts";
 import { emailLoginReady } from "@/lib/login.ts";
-import { sendsWorkouts, vital, weekly, type Person, type Race, type RaceRow } from "@/lib/score.ts";
+import { sendsWorkouts, vital, weekly, type Person } from "@/lib/score.ts";
 import { currentMember, loginEmail } from "@/lib/session.ts";
+import { savedWeeks } from "@/lib/weeks.ts";
 
 export const dynamic = "force-dynamic";
-
-
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-type Looks = Map<string, Look>;
-const Name = ({ id, children }: { id: string; children: React.ReactNode }) => <Link className="name" href={`/person/${id}`}>{children}</Link>;
-
-function Standings({ race, look, unit, finished }: { race: Race; look: Looks; unit: "day" | "night"; finished: number }) {
-  const workouts = race.metric === "workouts";
-  const show = (n: number) => (race.metric === "steps" ? n.toLocaleString("en") : workouts ? length(n) : hours(n));
-  const max = Math.max(1, ...race.rows.map((r) => r.score ?? 0));
-  const sub = (r: RaceRow) => {
-    if (r.rank != null) return `${count(r.wins, unit)} won`;
-    if (workouts) return r.counted ? "No workouts yet" : "Not sending workouts";
-    if (r.counted) return `Not ranked, only ${r.counted} of ${count(finished, unit)}`;
-    return finished ? `No full ${unit}s yet` : "Starts after today";
-  };
-  return (
-    <ol className="tracks">
-      {race.rows.map((r) => (
-        <li key={r.id} data-person={look.get(r.id)!.colour}>
-          <span className="who">{r.rank != null && <b>{r.rank}</b>}<Name id={r.id}>{r.name}</Name> <small>{sub(r)}</small></span>
-          {r.score != null && <strong>{show(r.score)}</strong>}
-          <span className="track" aria-hidden="true"><i style={{ width: `${((r.score ?? 0) / max) * 100}%` }}><Face {...look.get(r.id)!} /></i></span>
-          {r.tooLong > 0 && <small className="skipped">{r.tooLong === 1 ? "One workout looks too long, so it isn’t counted" : `${r.tooLong} workouts look too long, so they aren’t counted`}</small>}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Daily({ race, people, days, finished, look }: { race: Race; people: Person[]; days: string[]; finished: string[]; look: Looks }) {
-  const field = ({ steps: "steps", workouts: "workout_minutes", sleep: "sleep_minutes" } as const)[race.metric], sleep = race.metric === "sleep";
-  const show = (v: number) => (race.metric === "workouts" ? (v ? length(v).replace("h ", ":").replace(/(:\d\d)m/, "$1") : "·") : sleep ? `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}` : `${(v / 1000).toFixed(1)}k`);
-  return (
-    <details>
-      <summary>{sleep ? "Every night" : "Every day"}</summary>
-      <table className="daily">
-        <thead><tr><th scope="col"><span className="sr">Name</span></th>{DAYS.map((d) => <th key={d} scope="col">{d}</th>)}</tr></thead>
-        <tbody>
-          {people.filter((p) => p.provider && p.share[race.metric]).map((p) => (
-            <tr key={p.id} data-person={look.get(p.id)!.colour}>
-              <th scope="row"><Name id={p.id}>{p.name}</Name></th>
-              {days.map((d) => {
-                const row = p.days.find((x) => x.day === d), v = d <= p.today ? row?.[field] : null;
-                const won = race.winners[d]?.includes(p.id);
-                return <td key={d} className={won ? "won" : finished.includes(d) ? "" : "open"}>{v == null ? "·" : show(Number(v))}{won && <span className="sr"> won</span>}</td>;
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </details>
-  );
-}
 
 const SPAN = 25; // the line runs from 25% below usual to 25% above
 function Reading({ p, metric, unit, label, look }: { p: Person; metric: "hrv" | "rhr"; unit: string; label: string; look: Look }) {
@@ -94,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
     return <Login ready={emailLoginReady()} email={await loginEmail()} message={(await searchParams).m} />;
   }
   const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();
-  const w = weekly(people);
+  const w = weekly(people, demo ? [] : await savedWeeks());
   const look = looks(people);
   const lead = w.overall.filter((r) => r.rank === 1 && r.points > 0).map((r) => r.name);
   const left = 7 - w.finished.length;
@@ -112,19 +59,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
           names={new Map(people.map((p) => [p.id, p.name]))} leaders={top.map((r) => r.id)} points={top[0]?.points ?? 0} />
         <div>
           <h1>{!lead.length ? "It’s all to play for" : lead.length === 1 ? `${lead[0]} leads` : `${names(lead)} are level`}</h1>
-          <p>{date(w.days[0]!)} to {date(w.days[6]!)}, {left === 1 ? "last day" : `${left} days to go`}.{w.lastWeek && ` ${names(w.lastWeek.names)} won last week with ${count(w.lastWeek.points, "point")}${w.lastWeek.names.length > 1 ? " each" : ""}.`}</p>
+          <p>{date(w.days[0]!)} to {date(w.days[6]!)}, {left === 1 ? "last day" : `${left} days to go`}.{w.lastWeek && <> <Link href={`/week/${w.lastWeek.from}`}>{names(w.lastWeek.names)} won last week</Link> with {count(w.lastWeek.points, "point")}{w.lastWeek.names.length > 1 && " each"}.</>}</p>
           <p className="note">The rings are steps, workouts and sleep, from the outside in. Win a day and that slice is yours, plus a point. Slices fill once the day is over for everyone.</p>
         </div>
       </header>
-      <ol className="table">
-        {w.overall.map((r) => (
-          <li key={r.id} className={r.rank === 1 && r.points > 0 ? "first" : ""}>
-            <Face {...look.get(r.id)!} />
-            <span className="who"><Name id={r.id}>{r.name}</Name><small>{r.provider ? `Steps ${r.steps}, workouts ${r.workouts}, sleep ${r.sleep}` : "Not connected"}</small></span>
-            <span className="pts">{r.points}</span>
-          </li>
-        ))}
-      </ol>
+      <Points rows={w.overall} look={look} />
       <div className="boards">
         <section className="wide">
           <h2>Steps</h2>
@@ -162,6 +101,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       </div>
       <footer>
         {!demo && <Refresh updatedAt={oldestSync?.toISOString() ?? null} />}
+        <Link href="/weeks">Past weeks</Link>
         {!demo && <Link href="/settings">Your device and sharing</Link>}
       </footer>
     </>

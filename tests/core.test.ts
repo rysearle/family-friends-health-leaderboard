@@ -81,7 +81,7 @@ test("one lucky day can't top the average, but still wins its point", () => {
 });
 test("last week's winner is worked out separately", () => {
   const w = weekly([person("a", { 14: 9000, 15: 9000, 21: 1 }), person("b", { 14: 1, 15: 1, 21: 9000 })]);
-  assert.deepEqual(w.lastWeek, { names: ["a"], points: 2 });
+  assert.deepEqual(w.lastWeek, { from: "2026-12-14", names: ["a"], points: 2 });
   assert.equal(w.overall[0]!.id, "b");
 });
 test("unshared steps don't score and never reach the chart", () => {

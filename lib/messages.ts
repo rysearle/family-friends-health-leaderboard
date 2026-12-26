@@ -10,7 +10,7 @@ export const MESSAGE: Record<string, string> = {
   expired: "That sign-in took too long. Please connect again.",
   declined: "You didn’t finish connecting, so nothing was shared.",
   failed: "The sign-in didn’t go through. Please connect again.",
-  disconnected: "Disconnected. Your data has been deleted from this app.",
+  disconnected: "Disconnected. Your numbers have been deleted from this app.",
   saved: "Saved.",
   noname: "Add a name first.",
   nametaken: "Someone else already uses that name, so nothing was saved.",

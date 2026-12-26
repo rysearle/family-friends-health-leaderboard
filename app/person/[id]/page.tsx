@@ -8,6 +8,7 @@ import { looks } from "@/lib/looks.ts";
 import { samplePeople } from "@/lib/sample.ts";
 import { history, HISTORY_WEEKS } from "@/lib/score.ts";
 import { currentMember } from "@/lib/session.ts";
+import { savedWeeks } from "@/lib/weeks.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +21,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const people = demo ? samplePeople() : (await loadPeople(HISTORY_WEEKS * 7 + 7)).people;
   const p = people.find((x) => x.id === id);
   if (!p) notFound();
-  const h = history(people, id), now = h.weeks[0]!;
+  const h = history(people, id, demo ? [] : await savedWeeks()), now = h.weeks[0]!;
   const cell = (shared: boolean, v: number | null, show: (n: number) => string) => (!shared || v == null ? <span aria-label={shared ? "No data" : "Not shared"}>·</span> : show(v));
   const hidden = ([["steps", "steps and workouts"], ["sleep", "sleep"]] as const).filter(([k]) => !p.share[k]).map(([, label]) => label);
   return (
@@ -38,7 +39,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <li><strong>{h.points}</strong><small>{h.points === 1 ? "point" : "points"}</small></li>
         <li><strong>{h.streak}</strong><small>{h.streak === 1 ? "day" : "days"} in a row with a point</small></li>
       </ul>
-      {hidden.length > 0 && <p className="banner">{p.name} isn’t sharing {hidden.join(" or ")}, so {hidden.length > 1 || p.share.sleep ? "those aren’t" : "that isn’t"} counted here.</p>}
+      {hidden.length > 0 && <p className="banner">{p.name} isn’t sharing {hidden.join(" or ")}, so {hidden.length > 1 || p.share.sleep ? "those numbers aren’t" : "it isn’t"} shown. Points from settled weeks stay.</p>}
       <div className="boards">
         <section>
           <h2>Recent weeks</h2>
@@ -48,7 +49,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
             <tbody>
               {h.weeks.map((w) => (
                 <tr key={w.from}>
-                  <th scope="row">{w.current ? "This week" : date(w.from)}</th>
+                  <th scope="row">{w.current ? "This week" : <Link href={`/week/${w.from}`}>{date(w.from)}</Link>}</th>
                   <td>{cell(p.share.steps, w.steps, (n) => n.toLocaleString("en"))}</td>
                   <td>{cell(p.share.workouts, w.workouts, length)}</td>
                   <td>{cell(p.share.sleep, w.sleep, hours)}</td>
