@@ -92,10 +92,12 @@ table { border-collapse: collapse; width: 100%; }
 footer { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-top: 2.5rem; font-size: .875rem; color: var(--soft); }
 .stack { display: grid; gap: .75rem; justify-items: start; margin-top: .75rem; }
 .stack > form, .stack > details { width: 100%; margin: 0; }
+.after { margin-top: 1rem; }
 label { display: grid; gap: .25rem; width: 100%; max-width: 30rem; font-size: .9375rem; }
 label.check { grid-template-columns: 1.375rem 1fr; align-items: center; gap: .625rem; min-height: 2.75rem; font-size: 1rem; }
 .check input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--cream); }
 input:not([type=checkbox]) { font: inherit; width: 100%; padding: .625rem .75rem; border: 1px solid var(--soft); border-radius: .5rem; background: var(--raise); color: var(--ink); }
+input.code:not([type=checkbox]) { font-size: 1.75rem; letter-spacing: .2em; max-width: 14rem; font-variant-numeric: tabular-nums; }
 button { font: inherit; font-weight: 600; min-height: 2.75rem; padding: .5rem 1.125rem; border-radius: .5rem; cursor: pointer; border: 1px solid var(--cream); }
 .primary { background: var(--cream); color: var(--on-cream); } .quiet { background: none; color: var(--cream); }
 button:disabled { opacity: .6; cursor: default; }

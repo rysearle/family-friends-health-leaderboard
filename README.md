@@ -55,7 +55,10 @@ ten minutes is skipped, or in the last minute if you pull down to refresh. The n
 ## Security
 
 - Tokens and keys are encrypted with `TOKEN_ENCRYPTION_KEY`, which lives only in the environment.
-- Invite links are the login, so treat them like passwords. Making a new one signs the old devices out.
+- People log in with a 6-digit code sent to the email set for them in `/admin`. Codes last 10 minutes, work once, and stop
+  after 5 wrong guesses. Each person can get 5 an hour. Needs `RESEND_API_KEY` and `LOGIN_EMAIL_FROM`, such as
+  `Family leaderboard <login@example.com>`.
+- Invite links also log people in, so treat them like passwords. Making a new one signs the old devices out.
 - Stats someone hasn't shared are never sent to the browser.
 - Disconnecting deletes that person's data.
 

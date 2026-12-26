@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { Face } from "@/components/glyph.tsx";
+import { Login } from "@/components/login.tsx";
 import { Refresh } from "@/components/refresh.tsx";
 import { StepsChart } from "@/components/steps-chart.tsx";
 import { WeekDial } from "@/components/week-dial.tsx";
 import { loadPeople } from "@/lib/data.ts";
 import { isDemo } from "@/lib/env.ts";
 import { samplePeople } from "@/lib/sample.ts";
+import { emailLoginReady } from "@/lib/login.ts";
 import { sendsWorkouts, vital, weekly, type Person, type Race, type RaceRow } from "@/lib/score.ts";
-import { currentMember } from "@/lib/session.ts";
+import { currentMember, loginEmail } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -85,10 +87,11 @@ function Reading({ p, metric, unit, label, n }: { p: Person; metric: "hrv" | "rh
   );
 }
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const demo = isDemo();
   const me = demo ? null : await currentMember();
   if (!demo && !me) {
+    if (emailLoginReady()) return <Login email={await loginEmail()} message={(await searchParams).m} />;
     return <><h1>Family leaderboard</h1><p>Open your invite link to get in. If you have lost it, ask whoever set this up for a new one.</p></>;
   }
   const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();

@@ -1,4 +1,5 @@
 "use server";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { newAppleKey, newWorkoutsKey } from "./apple.ts";
@@ -6,12 +7,13 @@ import { hash, randomToken, safeEqual } from "./crypto.ts";
 import { validTimezone } from "./dates.ts";
 import { db } from "./db.ts";
 import { appUrl, env, isDemo } from "./env.ts";
+import { checkCode, cleanEmail, emailLoginReady, looksLikeEmail, sendCode } from "./login.ts";
 import { garminToken } from "./providers/garmin.ts";
 import { ReconnectError } from "./providers/http.ts";
 import { authorizeUrl } from "./providers/oauth.ts";
 import { ouraOAuth } from "./providers/oura.ts";
 import { whoopOAuth } from "./providers/whoop.ts";
-import { currentMember, isAdmin, setOAuthState, signIn, signInAdmin } from "./session.ts";
+import { currentMember, isAdmin, loginEmail, setLoginEmail, setOAuthState, signIn, signInAdmin, signOut } from "./session.ts";
 import { removeConnection, saveConnection, syncMember } from "./sync.ts";
 import type { Member } from "./types.ts";
 
@@ -26,6 +28,36 @@ export async function join(form: FormData) {
   if (validTimezone(tz)) await db()`update members set timezone = ${tz} where id = ${m.id}`;
   await signIn(m);
   redirect("/settings");
+}
+
+// ---- Email login ----
+export async function requestCode(form: FormData) {
+  if (isDemo() || !emailLoginReady()) redirect("/");
+  const email = cleanEmail(text(form, "email"));
+  if (!looksLikeEmail(email)) redirect("/?m=email");
+  await setLoginEmail(email);
+  // Sent after the page has answered, so the wait doesn't give away who is on the list.
+  after(() => sendCode(email).catch((e) => console.error(`login email failed: ${e instanceof Error ? e.message : "unknown"}`)));
+  redirect("/");
+}
+export async function verifyCode(form: FormData) {
+  if (isDemo()) redirect("/");
+  const email = await loginEmail();
+  if (!email) redirect("/?m=expired");
+  const code = text(form, "code").replace(/\s/g, "");
+  const m = /^\d{6}$/.test(code) ? await checkCode(email, code) : null;
+  if (!m) redirect("/?m=code");
+  await setLoginEmail(null);
+  await signIn(m);
+  redirect("/");
+}
+export async function forgetEmail() {
+  await setLoginEmail(null);
+  redirect("/");
+}
+export async function logOut() {
+  await signOut();
+  redirect("/");
 }
 
 export async function startOAuth(form: FormData) {
@@ -96,6 +128,20 @@ export async function createInvite(_: InviteState, form: FormData): Promise<Invi
   }
   revalidatePath("/admin");
   return { name, link: `${appUrl()}/join/${token}` };
+}
+export async function saveEmail(form: FormData) {
+  if (isDemo() || !(await isAdmin())) redirect("/admin");
+  const email = cleanEmail(text(form, "email"));
+  if (email && !looksLikeEmail(email)) redirect("/admin?m=email");
+  try {
+    await db()`update members set email = ${email || null} where id = ${text(form, "id")}`;
+  } catch (e) {
+    if ((e as { code?: string }).code === "23505") redirect("/admin?m=taken");
+    throw e;
+  }
+  // A code already on its way to the old address stops working.
+  await db()`update login_codes set code_hash = null where member_id = ${text(form, "id")}`;
+  redirect("/admin?m=saved");
 }
 export async function removeMember(form: FormData) {
   if (isDemo() || !(await isAdmin())) redirect("/admin");
