@@ -89,5 +89,9 @@ test("odd app data is skipped, not crashed on", () => {
 test("health auto export: workouts, without the walk", () => {
   const w = (name: string, from: string, to: string, duration: number) => ({ id: name, name, start: `2026-12-21 ${from}:00 -0400`, end: `2026-12-21 ${to}:00 -0400`, duration });
   assert.deepEqual(mapApple({ data: { workouts: [w("Traditional Strength Training", "18:00", "18:50", 2700), w("Outdoor Walk", "08:00", "09:00", 3600), {}, null] } }, "2026-12-01", "2026-12-31"),
-    [{ day: "2026-12-21", workout_minutes: 45 }]);
+    [{ day: "2026-12-21", workout_minutes: 45, long_workouts: 0 }]);
+});
+test("health auto export: a workout left running", () => {
+  assert.deepEqual(mapApple({ data: { workouts: [{ name: "Yoga", start: "2026-12-21 08:00:00 -0400", end: "2026-12-21 20:15:00 -0400", duration: 44100 }] } }, "2026-12-01", "2026-12-31"),
+    [{ day: "2026-12-21", workout_minutes: 0, long_workouts: 1 }]);
 });

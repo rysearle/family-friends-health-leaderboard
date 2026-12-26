@@ -41,7 +41,8 @@ add their own data. There are two ways to send it, both to `/api/apple`:
 - A point needs at least two people with data for that day.
 - The steps and sleep rankings use the average over finished days. You need at least half of them to be ranked.
 - Workouts are any tracked session, strength included. Walks count as steps instead, and rest, chores and treatments (such as
-  a sauna) are left out. Overlapping sessions count once. The workout ranking is the week's total, today included.
+  a sauna) are left out. Overlapping sessions count once. A session over 6 hours isn't counted,
+  because it is nearly always one someone forgot to stop, and the board says so under that person's name. The workout ranking is the week's total, today included.
 - For anyone sending workouts, a day without one is 0. Nobody gets the point on a day when no one trained.
 - HRV and resting heart rate aren't ranked. Last night's number is compared with that person's own previous 30 days.
   Apple HRV is the average of the last 7 finished days, because Apple Watch readings vary a lot from day to day.

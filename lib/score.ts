@@ -13,6 +13,8 @@ export type RaceRow = {
   wins: number;
   /** Today's running number, never scored. */
   soFar: number | null;
+  /** Workouts this week that were too long to count. */
+  tooLong: number;
 };
 export type Race = { metric: RaceMetric; rows: RaceRow[]; winners: Record<string, string[]> };
 
@@ -54,6 +56,7 @@ export function race(people: Person[], metric: RaceMetric, finished: string[], d
     return {
       id: p.id, name: p.name, rank: null, counted: v.length, score: !v.length ? null : workouts ? v.reduce((a, b) => a + b, 0) : Math.round(avg(v)),
       wins: Object.values(winners).filter((w) => w.includes(p.id)).length, soFar: value(p, metric, p.today),
+      tooLong: workouts ? p.days.filter((d) => days.includes(d.day) && d.day <= p.today).reduce((n, d) => n + (d.long_workouts ?? 0), 0) : 0,
     };
   });
   const ranked = rows.filter((r) => (workouts ? !!r.score : r.score != null && r.counted * 2 >= finished.length)).sort((a, b) => b.score! - a.score!);
