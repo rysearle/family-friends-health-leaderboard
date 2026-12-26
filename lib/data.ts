@@ -8,7 +8,7 @@ export async function loadPeople(): Promise<{ people: Person[]; oldestSync: Date
     select m.*, c.provider, c.last_synced_at
     from members m left join connections c on c.member_id = m.id order by m.created_at`;
   const days = await db()<(DayRow & { member_id: string })[]>`
-    select member_id, day::text as day, steps, workout_minutes, sleep_minutes, hrv, rhr from daily
+    select member_id, day::text as day, steps, workout_minutes, long_workouts, sleep_minutes, hrv, rhr from daily
     where day >= ${addDays(todayIn("UTC"), -45)}`;
   const synced = members.flatMap((m) => (m.last_synced_at && m.provider !== "apple" ? [m.last_synced_at] : [])).sort((a, b) => +a - +b);
   return {

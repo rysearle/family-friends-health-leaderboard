@@ -32,6 +32,7 @@ create table if not exists daily (
 
 -- Workouts. Safe to run again.
 alter table daily add column if not exists workout_minutes int;
+alter table daily add column if not exists long_workouts int;
 
 -- Apple Health. Safe to run on a database that already has the tables above.
 alter table connections drop constraint if exists connections_provider_check;

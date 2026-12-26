@@ -5,6 +5,8 @@ export type DayRow = {
   day: string;
   steps?: number | null;
   workout_minutes?: number | null;
+  /** Sessions over the limit, left out of the minutes. */
+  long_workouts?: number | null;
   sleep_minutes?: number | null;
   hrv?: number | null;
   rhr?: number | null;

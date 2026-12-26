@@ -1,7 +1,7 @@
 import { chunks } from "../dates.ts";
 import type { DayRow } from "../types.ts";
 import { call, getJson } from "./http.ts";
-import { everyDay, optional, withWorkouts, workoutMinutes } from "./workouts.ts";
+import { optional, withWorkouts, type Workout } from "./workouts.ts";
 
 const HOST = process.env.GARMIN_API_HOST ?? "https://personal.connectapi.garmin.com";
 
@@ -24,11 +24,11 @@ export function mapGarmin(raw: Raw): DayRow[] {
   return [...rows.values()];
 }
 
-export const garminWorkouts = (list: any[]) => workoutMinutes(list.flatMap((a) => {
+export const garminWorkouts = (list: any[]): Workout[] => list.flatMap((a) => {
   const start = Date.parse(`${String(a.startTimeLocal ?? "").replace(" ", "T").slice(0, 19)}Z`), seconds = Number(a.duration);
   if (!Number.isFinite(start) || !(seconds > 0)) return [];
   return [{ kind: a.activityType?.typeKey ?? "", day: new Date(start).toISOString().slice(0, 10), start, end: start + seconds * 1000 }];
-}));
+});
 
 export async function fetchGarmin(apiKey: string, from: string, today: string): Promise<DayRow[]> {
   const token = await garminToken(apiKey);
@@ -56,5 +56,5 @@ export async function fetchGarmin(apiKey: string, from: string, today: string): 
     }
     return found;
   })());
-  return withWorkouts(mapGarmin(out), activities && everyDay(garminWorkouts(activities), from, today));
+  return withWorkouts(mapGarmin(out), activities && garminWorkouts(activities), from, today);
 }

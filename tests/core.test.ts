@@ -5,7 +5,7 @@ import { addDays, chunks, todayIn } from "../lib/dates.ts";
 import { garminWorkouts, mapGarmin } from "../lib/providers/garmin.ts";
 import { mapOura, ouraWorkouts } from "../lib/providers/oura.ts";
 import { mapWhoop, whoopWorkouts } from "../lib/providers/whoop.ts";
-import { everyDay, isExercise, withWorkouts, workoutMinutes } from "../lib/providers/workouts.ts";
+import { isExercise, tooLong, withWorkouts, workoutMinutes } from "../lib/providers/workouts.ts";
 import { mondayOf, race, vital, weekly, type Person } from "../lib/score.ts";
 
 process.env.APP_SECRET = "a".repeat(40);
@@ -99,9 +99,9 @@ test("hrv is compared with your own usual, once there is one", () => {
 
 const out = (m: Map<string, number>) => Object.fromEntries(m);
 test("workouts: each device's format, in local time", () => {
-  assert.deepEqual(out(whoopWorkouts([{ sport_name: "weightlifting", start: "2026-12-22T01:00:00Z", end: "2026-12-22T01:45:00Z", timezone_offset: "-04:00", score_state: "PENDING_SCORE" }])), { "2026-12-21": 45 });
-  assert.deepEqual(out(ouraWorkouts([{ activity: "strength_training", day: "2026-12-21", start_datetime: "2026-12-21T18:00:00-04:00", end_datetime: "2026-12-21T18:30:00-04:00" }, { activity: "houseWork", day: "2026-12-21", start_datetime: "2026-12-21T10:00:00-04:00", end_datetime: "2026-12-21T11:00:00-04:00" }])), { "2026-12-21": 30 });
-  assert.deepEqual(out(garminWorkouts([{ activityType: { typeKey: "strength_training" }, startTimeLocal: "2026-12-21 23:30:00", duration: 2700.4 }, { activityType: { typeKey: "casual_walking" }, startTimeLocal: "2026-12-21 08:00:00", duration: 3600 }, {}])), { "2026-12-21": 45 });
+  assert.deepEqual(out(workoutMinutes(whoopWorkouts([{ sport_name: "weightlifting", start: "2026-12-22T01:00:00Z", end: "2026-12-22T01:45:00Z", timezone_offset: "-04:00", score_state: "PENDING_SCORE" }]))), { "2026-12-21": 45 });
+  assert.deepEqual(out(workoutMinutes(ouraWorkouts([{ activity: "strength_training", day: "2026-12-21", start_datetime: "2026-12-21T18:00:00-04:00", end_datetime: "2026-12-21T18:30:00-04:00" }, { activity: "houseWork", day: "2026-12-21", start_datetime: "2026-12-21T10:00:00-04:00", end_datetime: "2026-12-21T11:00:00-04:00" }]))), { "2026-12-21": 30 });
+  assert.deepEqual(out(workoutMinutes(garminWorkouts([{ activityType: { typeKey: "strength_training" }, startTimeLocal: "2026-12-21 23:30:00", duration: 2700.4 }, { activityType: { typeKey: "casual_walking" }, startTimeLocal: "2026-12-21 08:00:00", duration: 3600 }, {}]))), { "2026-12-21": 45 });
 });
 test("workouts: walks and rest don't count, but hikes and wheelchair workouts do", () => {
   for (const k of ["walking", "Outdoor Walk", "dog walking", "speed_walking", "Sauna", "ice-bath", "houseWork", "Meditation"]) assert.equal(isExercise(k), false, k);
@@ -116,8 +116,9 @@ test("workouts: overlaps count once, pauses don't count, sessions add up", () =>
 });
 test("workouts: rest days are zeros, and rows are kept if workouts aren't allowed", () => {
   const rows = [{ day: "2026-12-21", steps: 5 }];
-  assert.deepEqual(withWorkouts(rows, everyDay(new Map([["2026-12-22", 30]]), "2026-12-21", "2026-12-22")), [{ day: "2026-12-21", steps: 5, workout_minutes: 0 }, { day: "2026-12-22", workout_minutes: 30 }]);
-  assert.equal(withWorkouts(rows, null), rows);
+  const yoga = [{ kind: "Yoga", day: "2026-12-22", start: 0, end: 30 * 60_000 }];
+  assert.deepEqual(withWorkouts(rows, yoga, "2026-12-21", "2026-12-22"), [{ day: "2026-12-21", steps: 5, workout_minutes: 0, long_workouts: 0 }, { day: "2026-12-22", workout_minutes: 30, long_workouts: 0 }]);
+  assert.equal(withWorkouts(rows, null, "2026-12-21", "2026-12-22"), rows);
 });
 const trains = (id: string, m: Record<string, number | null>, over: Partial<Person> = {}) => person(id, {}, { days: Object.entries(m).map(([d, n]) => ({ day: `2026-12-${d}`, workout_minutes: n })), ...over });
 test("workouts: a point for the most, none on a shared rest day, and today only adds to the total", () => {
@@ -135,4 +136,21 @@ test("apple hrv is a week's average against the month before, and leaves today o
   const days = Array.from({ length: 40 }, (_, i) => ({ day: addDays(T, -i), hrv: i === 0 ? 170 : i <= 7 ? 90 : 100 }));
   assert.deepEqual(vital(person("a", {}, { provider: "apple", days }), "hrv"), { value: 90, night: "week", change: -10 });
   assert.equal(vital(person("a", {}, { provider: "apple", days: days.slice(0, 3) }), "hrv"), null);
+});
+
+test("workouts: a session over 6 hours is left out and flagged, and the rest of the day still counts", () => {
+  const w = (from: number, to: number, over: object = {}) => ({ kind: "Hiking", day: "2026-12-21", start: from * 60_000, end: to * 60_000, ...over });
+  const list = [w(0, 735), w(800, 845)];
+  assert.deepEqual([workoutMinutes(list).get("2026-12-21"), tooLong(list).get("2026-12-21")], [45, 1]);
+  assert.deepEqual([workoutMinutes([w(0, 360)]).get("2026-12-21"), tooLong([w(0, 360)]).size], [360, 0]);
+  assert.equal(tooLong([w(0, 480, { seconds: 5 * 3600 })]).size, 0); // long pauses don't count against it
+  assert.equal(tooLong([w(0, 3000)]).get("2026-12-21"), 1); // more than a day
+  assert.equal(tooLong([w(0, 735, { kind: "casual_walking" })]).size, 0);
+  assert.deepEqual(withWorkouts([], [w(0, 735)], "2026-12-21", "2026-12-21"), [{ day: "2026-12-21", workout_minutes: 0, long_workouts: 1 }]);
+});
+test("workouts: a skipped session wins nothing, and only this week's are mentioned", () => {
+  const a = person("a", {}, { days: [{ day: "2026-12-21", workout_minutes: 0, long_workouts: 1 }, { day: "2026-12-14", workout_minutes: 0, long_workouts: 1 }] });
+  const r = weekly([a, trains("b", { 21: 20 })]).workouts;
+  assert.deepEqual(r.winners, { "2026-12-21": ["b"] });
+  assert.deepEqual(r.rows.map((x) => [x.id, x.tooLong]), [["b", 0], ["a", 1]]);
 });

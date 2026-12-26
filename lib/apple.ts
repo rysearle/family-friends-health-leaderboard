@@ -46,13 +46,14 @@ export async function receiveApple(key: string, read: () => Promise<Record<strin
     // A new key or a disconnect while this was being read means it no longer counts.
     const held = await tx`select 1 from connections where member_id = ${memberId!} and secret = ${c.secret} for update`;
     if (!held.length) return false;
-    const list = rows.map((r) => ({ day: r.day, steps: r.steps ?? null, workout_minutes: r.workout_minutes ?? null, sleep_minutes: r.sleep_minutes ?? null, hrv: r.hrv ?? null, rhr: r.rhr ?? null }));
+    const list = rows.map((r) => ({ day: r.day, steps: r.steps ?? null, workout_minutes: r.workout_minutes ?? null, long_workouts: r.long_workouts ?? null, sleep_minutes: r.sleep_minutes ?? null, hrv: r.hrv ?? null, rhr: r.rhr ?? null }));
     // "The last 7 days" starts part-way through a day, so totals never go down.
-    await tx`insert into daily (member_id, day, steps, workout_minutes, sleep_minutes, hrv, rhr)
-      select ${memberId!}::uuid, x.day::date, x.steps, x.workout_minutes, x.sleep_minutes, x.hrv, x.rhr
-      from jsonb_to_recordset(${tx.json(list)}) as x(day text, steps int, workout_minutes int, sleep_minutes int, hrv real, rhr real)
+    await tx`insert into daily (member_id, day, steps, workout_minutes, long_workouts, sleep_minutes, hrv, rhr)
+      select ${memberId!}::uuid, x.day::date, x.steps, x.workout_minutes, x.long_workouts, x.sleep_minutes, x.hrv, x.rhr
+      from jsonb_to_recordset(${tx.json(list)}) as x(day text, steps int, workout_minutes int, long_workouts int, sleep_minutes int, hrv real, rhr real)
       on conflict (member_id, day) do update set
         steps = greatest(excluded.steps, daily.steps), workout_minutes = greatest(excluded.workout_minutes, daily.workout_minutes),
+        long_workouts = coalesce(excluded.long_workouts, daily.long_workouts),
         sleep_minutes = greatest(excluded.sleep_minutes, daily.sleep_minutes),
         hrv = coalesce(excluded.hrv, daily.hrv), rhr = coalesce(excluded.rhr, daily.rhr)`;
     await tx`update connections set last_synced_at = now(), error = null where member_id = ${memberId!}`;
@@ -66,7 +67,8 @@ function summary(rows: DayRow[]): string {
     const n = rows.filter((r) => r[f] != null).length;
     return n ? `${n} ${one}${n === 1 ? "" : "s"}` : "nothing sent";
   };
-  const workouts = rows.some((r) => r.workout_minutes != null) ? `\nWorkouts: ${days("workout_minutes", "day")}` : "";
+  const long = rows.reduce((n, r) => n + (r.long_workouts ?? 0), 0);
+  const workouts = rows.some((r) => r.workout_minutes != null) ? `\nWorkouts: ${days("workout_minutes", "day")}${long ? ` (${long} over 6 hours, not counted)` : ""}` : "";
   if (workouts && !rows.some((r) => r.steps ?? r.sleep_minutes ?? r.hrv ?? r.rhr)) return `Saved to the leaderboard.${workouts}`;
   return `Saved to the leaderboard.\nSteps: ${days("steps", "day")}${workouts}\nSleep: ${days("sleep_minutes", "night")}\nHRV: ${days("hrv", "day")}\nResting heart rate: ${days("rhr", "day")}`;
 }

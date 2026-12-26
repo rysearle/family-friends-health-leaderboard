@@ -9,12 +9,24 @@ export const isExercise = (kind: string) => {
   return /wheelchair/i.test(name) || !NOT_EXERCISE.test(name);
 };
 
-/** Minutes per day. Two apps logging the same session count once, and pauses are left out where the device says so. */
+/** Longer than this is nearly always a workout someone forgot to stop. Exactly six hours still counts. */
+const LIMIT = 6 * 3_600_000;
+const activeTime = (w: Workout) => (w.seconds ? Math.min(w.seconds * 1000, w.end - w.start) : w.end - w.start);
+const isTooLong = (w: Workout) => activeTime(w) > LIMIT;
+
+/** How many sessions a day were over the limit. */
+export function tooLong(list: Workout[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const w of list) if (isExercise(w.kind) && isTooLong(w)) out.set(w.day, (out.get(w.day) ?? 0) + 1);
+  return out;
+}
+
+/** Minutes per day, without sessions over the limit. Two apps logging the same session count once, and pauses are left out where the device says so. */
 export function workoutMinutes(list: Workout[]): Map<string, number> {
   const groups: { day: string; end: number; span: number; active: number }[] = [];
-  const good = list.filter((w) => isExercise(w.kind) && w.end > w.start && w.end - w.start <= 86_400_000).sort((a, b) => a.start - b.start);
+  const good = list.filter((w) => isExercise(w.kind) && w.end > w.start && !isTooLong(w)).sort((a, b) => a.start - b.start);
   for (const w of good) {
-    const length = w.end - w.start, active = w.seconds ? Math.min(w.seconds * 1000, length) : length;
+    const length = w.end - w.start, active = activeTime(w);
     const last = groups.at(-1);
     if (last && w.start < last.end) {
       last.span += Math.max(0, w.end - last.end);
@@ -43,13 +55,14 @@ export async function optional<T>(what: string, work: Promise<T>): Promise<T | n
     return null;
   }
 }
-export function withWorkouts(rows: DayRow[], minutes: Map<string, number> | null): DayRow[] {
-  if (!minutes) return rows;
-  const left = new Map(minutes);
-  const out = rows.map((r) => {
-    const m = left.get(r.day);
-    left.delete(r.day);
-    return m == null ? r : { ...r, workout_minutes: m };
-  });
-  return [...out, ...[...left].map(([day, workout_minutes]) => ({ day, workout_minutes }))];
+/** Adds workouts to the other numbers. Pass null if they couldn't be read, and nothing is touched. */
+export function withWorkouts(rows: DayRow[], list: Workout[] | null, from: string, today: string): DayRow[] {
+  if (!list) return rows;
+  const minutes = everyDay(workoutMinutes(list), from, today), long = tooLong(list);
+  const add = (r: DayRow, m: number): DayRow => ({ ...r, workout_minutes: m, long_workouts: long.get(r.day) ?? 0 });
+  const have = new Set(rows.map((r) => r.day));
+  return [
+    ...rows.map((r) => { const m = minutes.get(r.day); return m == null ? r : add(r, m); }),
+    ...[...minutes].filter(([day]) => !have.has(day)).map(([day, m]) => add({ day }, m)),
+  ];
 }

@@ -1,5 +1,5 @@
 import type { DayRow } from "../types.ts";
-import { workoutMinutes } from "./workouts.ts";
+import { tooLong, workoutMinutes, type Workout } from "./workouts.ts";
 
 /** The message goes back to the person's phone, so it says what to change. */
 export class AppleInputError extends Error {}
@@ -184,20 +184,20 @@ function fromApp(metrics: NonNullable<ReturnType<typeof appMetrics>>) {
 }
 
 /** Health Auto Export sends these from an automation of their own: { data: { workouts: [{ name, start, end, duration }] } } */
-export function appWorkouts(body: Record<string, unknown>): Map<string, number> | null {
+export function appWorkouts(body: Record<string, unknown>): Workout[] | null {
   const list = (body.data as { workouts?: unknown } | null | undefined)?.workouts;
   if (!Array.isArray(list)) return null;
   if (list.length > MAX_ROWS) throw new AppleInputError("That is too much data at once. Choose fewer days.");
   const text = (v: unknown) => (typeof v === "string" ? v : "");
-  return workoutMinutes(list.flatMap((w) => {
+  return list.flatMap((w) => {
     const start = wallClock(text(w?.start)), end = wallClock(text(w?.end));
     return start == null || end == null ? [] : [{ kind: text(w.name), day: dayOf(start), start, end, seconds: typeof w.duration === "number" ? w.duration : null }];
-  }));
+  });
 }
 
 export function mapApple(body: Record<string, unknown>, earliest: string, latest: string): DayRow[] {
   const rows = new Map<string, DayRow>();
-  const put = (field: "steps" | "workout_minutes" | "sleep_minutes" | "hrv" | "rhr", days: Map<string, number>, min: number, max: number) => {
+  const put = (field: "steps" | "workout_minutes" | "long_workouts" | "sleep_minutes" | "hrv" | "rhr", days: Map<string, number>, min: number, max: number) => {
     for (const [day, v] of days) {
       if (day < earliest || day > latest || v < min || v > max) continue;
       const row = rows.get(day) ?? { day };
@@ -221,7 +221,12 @@ export function mapApple(body: Record<string, unknown>, earliest: string, latest
   const metrics = appMetrics(body), workouts = appWorkouts(body);
   if (metrics || workouts) {
     const app = fromApp(metrics ?? []);
-    put("workout_minutes", workouts ?? new Map(), 1, 1440);
+    if (workouts) {
+      const minutes = workoutMinutes(workouts), long = tooLong(workouts);
+      const days = [...new Set([...minutes.keys(), ...long.keys()])];
+      put("workout_minutes", new Map(days.map((d) => [d, minutes.get(d) ?? 0])), 0, 1440);
+      put("long_workouts", new Map(days.map((d) => [d, long.get(d) ?? 0])), 0, 100);
+    }
     put("steps", app.steps, 1, 200_000);
     put("sleep_minutes", app.sleep, 1, 1440);
     put("hrv", app.hrv, 1, 400);

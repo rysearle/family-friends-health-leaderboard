@@ -38,6 +38,7 @@ function Standings({ race, colour, unit, finished }: { race: Race; colour: Colou
           <span className="who">{r.rank != null && <b>{r.rank}</b>}{r.name} <small>{sub(r)}</small></span>
           {r.score != null && <strong>{show(r.score)}</strong>}
           <span className="track" aria-hidden="true"><i style={{ width: `${((r.score ?? 0) / max) * 100}%` }}><Face n={colour.get(r.id)!} /></i></span>
+          {r.tooLong > 0 && <small className="skipped">{r.tooLong === 1 ? "One workout looks too long, so it isn’t counted" : `${r.tooLong} workouts look too long, so they aren’t counted`}</small>}
         </li>
       ))}
     </ol>
