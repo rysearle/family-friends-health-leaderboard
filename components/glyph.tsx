@@ -1,3 +1,5 @@
+import type { Look } from "@/lib/looks.ts";
+
 /** One shape per person, so nobody has to be told apart by colour alone. */
 const SHAPES = [
   // eight-point burst
@@ -16,6 +18,6 @@ const SHAPES = [
 export function Glyph({ n }: { n: number }) {
   return <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">{SHAPES[n % SHAPES.length]}</svg>;
 }
-export function Face({ n, size }: { n: number; size?: "big" }) {
-  return <span className={size === "big" ? "face big" : "face"} data-person={n}><Glyph n={n} /></span>;
+export function Face({ shape, colour, size }: Look & { size?: "big" }) {
+  return <span className={size === "big" ? "face big" : "face"} data-person={colour}><Glyph n={shape} /></span>;
 }

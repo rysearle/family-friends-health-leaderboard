@@ -43,6 +43,10 @@ create table if not exists login_codes (
   sent_this_hour int not null default 1
 );
 
+-- Profiles. Safe to run again. Null until someone picks, see lib/looks.ts.
+alter table members add column if not exists shape smallint;
+alter table members add column if not exists colour smallint;
+
 -- Workouts. Safe to run again.
 alter table daily add column if not exists workout_minutes int;
 alter table daily add column if not exists long_workouts int;

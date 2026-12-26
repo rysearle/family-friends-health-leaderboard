@@ -7,6 +7,7 @@ import { hash, randomToken, safeEqual } from "./crypto.ts";
 import { validTimezone } from "./dates.ts";
 import { db } from "./db.ts";
 import { appUrl, env, isDemo } from "./env.ts";
+import { canPick, type Picks } from "./looks.ts";
 import { checkCode, cleanEmail, emailLoginReady, looksLikeEmail, sendCode } from "./login.ts";
 import { garminToken } from "./providers/garmin.ts";
 import { ReconnectError } from "./providers/http.ts";
@@ -93,6 +94,23 @@ export async function disconnect() {
   const m = await need();
   await removeConnection(m.id);
   redirect("/settings?m=disconnected");
+}
+
+export async function saveProfile(form: FormData) {
+  const m = await need();
+  const name = text(form, "name").replace(/\s+/g, " ").slice(0, 40).trim();
+  if (!name) redirect("/settings?m=noname");
+  const picked = (k: string) => (/^\d$/.test(text(form, k)) ? Number(text(form, k)) : -1);
+  const look = { shape: picked("shape"), colour: picked("colour") };
+  const said = await db().begin(async (tx) => {
+    await tx`select pg_advisory_xact_lock(hashtext('profiles'))`; // two people can't take the same look at once
+    const others = await tx<(Picks & { name: string })[]>`select id, name, shape, colour from members where id <> ${m.id}`;
+    if (others.some((o) => o.name.toLowerCase() === name.toLowerCase())) return "nametaken";
+    if (!canPick(look, others)) return "looktaken";
+    await tx`update members set name = ${name}, shape = ${look.shape}, colour = ${look.colour} where id = ${m.id}`;
+    return "saved";
+  });
+  redirect(`/settings?m=${said}`);
 }
 
 export async function saveSharing(form: FormData) {
