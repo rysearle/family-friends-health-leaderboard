@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Face } from "@/components/glyph.tsx";
+import { HomeScreen } from "@/components/home-screen.tsx";
 import { Login } from "@/components/login.tsx";
 import { Refresh } from "@/components/refresh.tsx";
 import { StepsChart } from "@/components/steps-chart.tsx";
@@ -105,6 +106,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       {demo && <p className="banner">Sample people and numbers. Nothing is connected yet.</p>}
       {mine && !mine.provider && <p className="banner">You’re in, but not in the running yet. <Link href="/settings">Connect your device</Link></p>}
       {mine?.provider && mine.provider !== "garmin" && !sendsWorkouts(mine) && <p className="banner">Workouts count now, but yours aren’t coming through. <Link href="/settings">Add them in settings</Link></p>}
+      <HomeScreen />
       <header className="hero">
         <WeekDial days={w.days} labels={DAYS} finished={w.finished} today={w.today} races={[w.steps, w.workouts, w.sleep]} look={look}
           names={new Map(people.map((p) => [p.id, p.name]))} leaders={top.map((r) => r.id)} points={top[0]?.points ?? 0} />
