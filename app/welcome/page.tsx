@@ -33,7 +33,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   if (step === "share") {
     return (
       <Screen step={2} steps={3} back={<BackTo step="look" />}>
-        <div className="ask"><h1>What can the family see?</h1><p>Anything you turn off stays off the board, and you won’t be scored on it.</p></div>
+        <div className="ask"><h1>What can your pod see?</h1><p>Family and friends in your pod see what you turn on. Anything you leave off isn’t scored.</p></div>
         <form action={saveSharing} className="fill">
           {from}
           <div className="shares"><ShareFields member={me} /></div>

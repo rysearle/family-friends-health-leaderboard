@@ -2,8 +2,7 @@
 
 ## Next
 
-- [ ] Rename the app to match the domain, with a home-screen icon based on the week dial
-- [ ] Move the app to the new address, including the Whoop and Oura redirects
+- [ ] Save each week's result once it is final, so past weeks can't shift
 
 ## Soon
 
@@ -24,5 +23,6 @@
 - [x] Apple Health through an export app
 - [x] Workout minutes
 - [x] Login by email code
+- [x] Outstepped, at its own address, with a home-screen icon based on the week dial
 - [x] New login screens, and joining in three steps
 - [x] Profiles, with your own name, shape and colour, and a page for each person

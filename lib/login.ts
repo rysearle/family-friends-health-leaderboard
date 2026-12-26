@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { mac, safeEqual } from "./crypto.ts";
 import { db } from "./db.ts";
 import { env } from "./env.ts";
+import { APP_NAME } from "./messages.ts";
 import type { Member } from "./types.ts";
 
 const MINUTES = 10, MAX_GUESSES = 5, MAX_PER_HOUR = 5;
@@ -34,8 +35,8 @@ export async function sendCode(email: string): Promise<void> {
     method: "POST", signal: AbortSignal.timeout(10_000),
     headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: env("LOGIN_EMAIL_FROM"), to: [m.email], subject: `${code} is your leaderboard code`,
-      text: `Hi ${m.name},\n\nYour family leaderboard code is ${code}\n\nType it into the app within ${MINUTES} minutes. If you didn't ask for it, you can ignore this email. Don't share the code with anyone.\n`,
+      from: env("LOGIN_EMAIL_FROM"), to: [m.email], subject: `${code} is your ${APP_NAME} code`,
+      text: `Hi ${m.name},\n\nYour ${APP_NAME} code is ${code}\n\nType it into the app within ${MINUTES} minutes. If you didn't ask for it, you can ignore this email. Don't share the code with anyone.\n`,
     }),
   });
   if (!res.ok) throw new Error(`Resend returned ${res.status}`);

@@ -18,7 +18,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   if (!(await isAdmin())) {
     return (
       <>
-        <h1>Set up the family</h1>
+        <h1>Set up your pod</h1>
         {(await searchParams).m === "wrong" && <p className="banner" role="status">That isn’t the admin secret.</p>}
         <form action={adminSignIn} className="stack"><label>Admin secret<input name="secret" type="password" required autoComplete="off" /></label><Submit>Continue</Submit></form>
       </>
@@ -29,7 +29,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   return (
     <>
       <p><Link href="/">Back to the leaderboard</Link></p>
-      <h1>Family</h1>
+      <h1>Your pod</h1>
       {message && <p className="banner" role="status">{message}</p>}
       <section><h2>Add someone</h2><Invite label="Add and get their link" /></section>
       {members.map((m) => (

@@ -1,5 +1,5 @@
 import { forgetEmail, requestCode } from "@/lib/actions.ts";
-import { APP_NAME } from "@/lib/messages.ts";
+import { APP_NAME, TAGLINE } from "@/lib/messages.ts";
 import { CodeForm, SendAgain } from "./code-form.tsx";
 import { Intro } from "./intro.tsx";
 import { Back, Screen } from "./screen.tsx";
@@ -17,7 +17,7 @@ export function Login({ email, message, ready }: { email: string | null; message
   if (!email || !ready) {
     return (
       <Screen grid>
-        <Intro title={APP_NAME}>Steps, workouts and sleep. A new winner every week.</Intro>
+        <Intro title={APP_NAME}>{TAGLINE}</Intro>
         <div className="foot">
           {said && <p className="banner" role="status">{said}</p>}
           {ready ? (
@@ -35,7 +35,7 @@ export function Login({ email, message, ready }: { email: string | null; message
     <Screen back={<form action={forgetEmail}><button className="round" aria-label="Use a different email"><Back /></button></form>}>
       <div className="ask">
         <h1>Check your email</h1>
-        <p>If <b>{email}</b> is on the family list, a 6-digit code is on its way. It can take a minute, and may land in junk.</p>
+        <p>If <b>{email}</b> is in the pod, a 6-digit code is on its way. It can take a minute, and may land in junk.</p>
       </div>
       {said && <p className="banner" role="status">{said}</p>}
       <CodeForm />

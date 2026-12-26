@@ -24,7 +24,7 @@ export default async function Join({ params }: { params: Promise<{ token: string
   }
   return (
     <Screen grid>
-      <Intro title={`Hi ${m.name}`}>You’re invited to the {APP_NAME.toLowerCase()}. Steps, workouts and sleep, with a new winner every week.</Intro>
+      <Intro title={`Hi ${m.name}`}>You’re invited to {APP_NAME}, a health and fitness leaderboard for family and friends.</Intro>
       <div className="foot">
         <form action={join} className="stack"><input type="hidden" name="token" value={token} /><Timezone /><Submit busy="Opening…">Join as {m.name}</Submit></form>
         <p className="note">This link logs you in, so keep it to yourself.</p>

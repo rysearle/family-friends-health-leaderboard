@@ -1,13 +1,14 @@
 "use client";
 import { useActionState, useState } from "react";
 import { addAppleWorkouts, connectApple } from "@/lib/actions.ts";
+import { APP_NAME } from "@/lib/messages.ts";
 import { Submit } from "./submit.tsx";
 
 /** Opens Health Auto Export with everything filled in. Their guide says to give datatype and format first. */
 export function exportAppLink(url: string, key: string, kind: "stats" | "workouts" = "stats"): string {
   const q = {
     datatype: kind === "stats" ? "healthMetrics" : "workouts", format: "json", exportversion: "v2",
-    name: kind === "stats" ? "Family leaderboard" : "Family leaderboard workouts", url, headers: `Authorization,Bearer ${key}`,
+    name: kind === "stats" ? APP_NAME : `${APP_NAME} workouts`, url, headers: `Authorization,Bearer ${key}`,
     ...(kind === "stats"
       ? { metrics: "Step Count,Sleep Analysis,Heart Rate Variability,Resting Heart Rate", aggregatedata: "true", interval: "days", aggregatesleep: "true" }
       : { includeroutes: "false", includeworkoutmetadata: "false" }), // no maps or heart rate, only what is counted

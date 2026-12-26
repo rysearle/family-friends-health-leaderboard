@@ -1,4 +1,5 @@
-export const APP_NAME = "Family leaderboard";
+export const APP_NAME = "Outstepped";
+export const TAGLINE = "The health and fitness leaderboard for your family and friends.";
 export const PROVIDER_NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin", apple: "Apple Health" };
 /** What a page says after a form or a sign-in sends someone back to it with ?m= */
 export const MESSAGE: Record<string, string> = {

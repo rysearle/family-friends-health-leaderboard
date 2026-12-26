@@ -8,7 +8,7 @@ import { Submit } from "@/components/submit.tsx";
 import { disconnect, logOut, saveProfile, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
 import { isDemo } from "@/lib/env.ts";
-import { MESSAGE, PROVIDER_NAME } from "@/lib/messages.ts";
+import { APP_NAME, MESSAGE, PROVIDER_NAME } from "@/lib/messages.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +65,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </form>
       </section>
       <section>
-        <h2>What the family can see</h2>
+        <h2>What your pod can see</h2>
+        <p className="note">Family and friends in your pod see what you turn on. Anything you leave off isn’t scored.</p>
         <form action={saveSharing} className="stack">
           <ShareFields member={m} />
           <Submit busy="Saving…">Save</Submit>
@@ -73,7 +74,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
       </section>
       <section>
         <h2>Logging in</h2>
-        <p>{m.email ? `To use another device, open the leaderboard there and ask for a code at ${m.email}.` : "To use another device, open your invite link there."}</p>
+        <p>{m.email ? `To use another device, open ${APP_NAME} there and ask for a code at ${m.email}.` : "To use another device, open your invite link there."}</p>
         <form action={logOut}><Submit quiet confirm={m.email ? undefined : "You’ll need your invite link to get back in. Log out?"}>Log out on this device</Submit></form>
       </section>
     </>
