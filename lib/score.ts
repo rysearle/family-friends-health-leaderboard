@@ -16,7 +16,11 @@ export type RaceRow = {
   /** Workouts this week that were too long to count. */
   tooLong: number;
 };
-export type Race = { metric: RaceMetric; rows: RaceRow[]; winners: Record<string, string[]> };
+/** Who won each day, by member id. */
+export type Wins = Record<string, string[]>;
+/** A settled week's points, which nothing can change afterwards. Holds no health numbers. */
+export type SavedWeek = { monday: string; winners: Partial<Record<RaceMetric, Wins>> };
+export type Race = { metric: RaceMetric; rows: RaceRow[]; winners: Wins };
 
 const FIELD = { steps: "steps", workouts: "workout_minutes", sleep: "sleep_minutes", hrv: "hrv", rhr: "rhr" } as const;
 const avg = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -38,13 +42,13 @@ function ranks(scores: number[]): number[] {
   return out;
 }
 
-/** `finished` holds only days that are over for everyone. Each is worth one point, and a tie gives one to each. `days` is the whole week. */
-export function race(people: Person[], metric: RaceMetric, finished: string[], days = finished): Race {
+/** `finished` holds only days that are over for everyone. Each is worth one point, and a tie gives one to each. `days` is the whole week. `saved` replaces the winners once a week is settled. */
+export function race(people: Person[], metric: RaceMetric, finished: string[], days = finished, saved?: Wins): Race {
   const workouts = metric === "workouts";
   const read = (p: Person, day: string) => value(p, metric, day) ?? (workouts && sendsWorkouts(p) ? 0 : null);
   const racers = people.filter((p) => p.provider && p.share[metric]);
-  const winners: Record<string, string[]> = {};
-  for (const day of finished) {
+  const winners: Wins = { ...saved };
+  if (!saved) for (const day of finished) {
     const entries = racers.flatMap((p) => { const v = read(p, day); return v == null ? [] : [{ id: p.id, v }]; });
     if (entries.length < 2) continue; // nobody to beat
     const best = Math.max(...entries.map((e) => e.v));
@@ -64,9 +68,12 @@ export function race(people: Person[], metric: RaceMetric, finished: string[], d
   return { metric, winners, rows: [...ranked, ...rows.filter((r) => r.rank == null)] };
 }
 
+export const GONE = "Someone who left";
 function table(people: Person[], races: Race[]) {
-  const wins = (id: string, m: RaceMetric) => races.find((r) => r.metric === m)?.rows.find((r) => r.id === id)?.wins ?? 0;
-  const rows = people.map((p) => {
+  const wins = (id: string, m: RaceMetric) => Object.values(races.find((r) => r.metric === m)?.winners ?? {}).filter((w) => w.includes(id)).length;
+  // Someone removed since then keeps their place, so nobody else moves up.
+  const gone = new Set(races.flatMap((r) => Object.values(r.winners).flat()).filter((id) => !people.some((p) => p.id === id)));
+  const rows = [...people, ...[...gone].map((id) => ({ id, name: GONE, provider: null }))].map((p) => {
     const steps = wins(p.id, "steps"), workouts = wins(p.id, "workouts"), sleep = wins(p.id, "sleep");
     return { id: p.id, name: p.name, provider: p.provider, steps, workouts, sleep, points: steps + workouts + sleep, rank: 0 };
   }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
@@ -80,38 +87,69 @@ const WORKOUTS_FROM = "2026-12-21";
 /** A day is over once it has ended for everyone, wherever they are. */
 const sharedToday = (people: Person[]) => (people.length ? min(people.map((p) => p.today)) : new Date().toISOString().slice(0, 10));
 
-function weekOf(people: Person[], monday: string, today: string) {
+function weekOf(people: Person[], monday: string, today: string, saved: SavedWeek[] = []) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i)), finished = days.filter((d) => d < today);
-  const steps = race(people, "steps", finished), workouts = race(people, "workouts", finished, days), sleep = race(people, "sleep", finished);
+  const s = saved.find((w) => w.monday === monday), kept = (m: RaceMetric) => s && (s.winners[m] ?? {});
+  const steps = race(people, "steps", finished, days, kept("steps")), workouts = race(people, "workouts", finished, days, kept("workouts"));
+  const sleep = race(people, "sleep", finished, days, kept("sleep"));
   const scored = [steps, ...(monday >= WORKOUTS_FROM ? [workouts] : []), sleep];
   return { days, finished, steps, workouts, sleep, scored, overall: table(people, scored) };
 }
 
-export function weekly(people: Person[]) {
+export const HISTORY_WEEKS = 8;
+/** Devices can upload late, so a week settles two days after it ends. */
+const SETTLE_DAYS = 2;
+const settles = (monday: string) => addDays(monday, 7 + SETTLE_DAYS);
+
+/** Weeks that have settled but aren't saved yet. */
+export function toSave(people: Person[], saved: SavedWeek[]): SavedWeek[] {
+  if (!people.length) return [];
+  const today = sharedToday(people), monday = mondayOf(today);
+  return Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(monday, -7 * (i + 1)))
+    .filter((m) => today >= settles(m) && !saved.some((s) => s.monday === m))
+    .map((m) => ({ monday: m, winners: Object.fromEntries(weekOf(people, m, today).scored.map((r) => [r.metric, r.winners])) }));
+}
+
+/** Finished weeks that somebody won, newest first. */
+export function pastWeeks(people: Person[], saved: SavedWeek[]) {
+  const today = sharedToday(people), monday = mondayOf(today);
+  const recent = Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(monday, -7 * (i + 1)));
+  return [...new Set([...recent, ...saved.map((s) => s.monday)])].filter((m) => m < monday).sort().reverse().flatMap((from) => {
+    const w = weekOf(people, from, today, saved), top = w.overall.filter((r) => r.rank === 1 && r.points > 0);
+    if (!top.length) return [];
+    const there = (id: string) => people.find((p) => p.id === id)?.days.some((d) => w.days.includes(d.day) && (["steps", "workout_minutes", "sleep_minutes"] as const).some((k) => d[k] != null));
+    return [{
+      ...w, from, to: w.days[6]!, settles: settles(from), final: today >= settles(from), top, points: top[0]!.points,
+      // Leaves out anyone who hadn't joined yet.
+      overall: w.overall.filter((r) => r.points > 0 || there(r.id)),
+    }];
+  });
+}
+
+export function weekly(people: Person[], saved: SavedWeek[] = []) {
   const today = sharedToday(people), monday = mondayOf(today);
   const { days, finished, steps, workouts, sleep, overall } = weekOf(people, monday, today);
-  const last = weekOf(people, addDays(monday, -7), today).overall.filter((r) => r.rank === 1 && r.points > 0);
+  const last = weekOf(people, addDays(monday, -7), today, saved).overall.filter((r) => r.rank === 1 && r.points > 0);
   return {
     today, days, finished, steps, workouts, sleep,
     overall,
-    lastWeek: last.length ? { names: last.map((r) => r.name), points: last[0]!.points } : null,
+    lastWeek: last.length ? { from: addDays(monday, -7), names: last.map((r) => r.name), points: last[0]!.points } : null,
     /** Daily steps for the chart, today included. */
     stepLines: people.filter((p) => p.provider && p.share.steps)
       .map((p) => ({ id: p.id, name: p.name, values: days.map((d) => (d <= p.today ? value(p, "steps", d) : null)) })),
   };
 }
 
-export const HISTORY_WEEKS = 8;
 /** One person's recent weeks, newest first, scored against everyone else. Anything they don't share is left out. */
-export function history(people: Person[], id: string) {
+export function history(people: Person[], id: string, saved: SavedWeek[] = []) {
   const p = people.find((x) => x.id === id)!, today = sharedToday(people), monday = mondayOf(today);
   const oldest = addDays(monday, -7 * (HISTORY_WEEKS - 1));
   const shared = (["steps", "workouts", "sleep"] as const).filter((m) => p.share[m]);
   const mine = p.days.filter((d) => d.day >= oldest && d.day <= p.today && shared.some((m) => d[FIELD[m]] != null));
   const won = new Set<string>();
   const weeks = Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(monday, -7 * i)).flatMap((from) => {
-    if (!mine.some((d) => mondayOf(d.day) === from) && from !== monday) return [];
-    const w = weekOf(people, from, today), row = w.overall.find((r) => r.id === id)!;
+    const w = weekOf(people, from, today, saved), row = w.overall.find((r) => r.id === id)!;
+    if (!mine.some((d) => mondayOf(d.day) === from) && !row.points && from !== monday) return [];
     for (const r of w.scored) for (const [day, ids] of Object.entries(r.winners)) if (ids.includes(id)) won.add(day);
     const score = (r: Race) => r.rows.find((x) => x.id === id)?.score ?? null;
     return [{

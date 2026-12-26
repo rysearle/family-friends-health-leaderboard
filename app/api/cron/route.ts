@@ -1,6 +1,7 @@
 import { safeEqual } from "@/lib/crypto.ts";
 import { env, isDemo } from "@/lib/env.ts";
 import { syncStale } from "@/lib/sync.ts";
+import { saveWeeks } from "@/lib/weeks.ts";
 
 export const maxDuration = 60;
 
@@ -9,5 +10,6 @@ export async function GET(req: Request) {
   if (isDemo()) return Response.json({ demo: true });
   if (!safeEqual(req.headers.get("authorization") ?? "", `Bearer ${env("CRON_SECRET")}`)) return new Response("Unauthorized", { status: 401 });
   const results = await syncStale(10);
-  return Response.json({ synced: results.filter((r) => r === "ok").length, failed: results.filter((r) => r === "failed").length });
+  const weeks = await saveWeeks();
+  return Response.json({ weeks, synced: results.filter((r) => r === "ok").length, failed: results.filter((r) => r === "failed").length });
 }

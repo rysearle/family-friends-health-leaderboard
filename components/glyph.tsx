@@ -15,9 +15,10 @@ const SHAPES = [
   // ring and core
   <path key="5" fillRule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm0 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zm0 3.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z" />,
 ];
-export function Glyph({ n }: { n: number }) {
+/** Without a number it's a plain ring, for someone who has left. */
+export function Glyph({ n = 5 }: { n?: number }) {
   return <svg className="glyph" viewBox="0 0 24 24" aria-hidden="true">{SHAPES[n % SHAPES.length]}</svg>;
 }
-export function Face({ shape, colour, size }: Look & { size?: "big" }) {
+export function Face({ shape, colour, size }: Partial<Look> & { size?: "big" }) {
   return <span className={size === "big" ? "face big" : "face"} data-person={colour}><Glyph n={shape} /></span>;
 }

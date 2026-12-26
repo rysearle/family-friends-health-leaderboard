@@ -2,7 +2,7 @@
 
 ## Next
 
-- [ ] Save each week's result once it is final, so past weeks can't shift
+- [ ] A Monday email with last week's result
 
 ## Soon
 
@@ -26,4 +26,5 @@
 - [x] Outstepped, at its own address, with a home-screen icon based on the week dial
 - [x] New login screens, and joining in three steps
 - [x] A guide for adding it to the Home Screen
+- [x] Past weeks, saved once they settle
 - [x] Profiles, with your own name, shape and colour, and a page for each person
