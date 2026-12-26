@@ -18,6 +18,7 @@ export async function sendCode(email: string): Promise<void> {
   if (!m) return;
   const code = String(randomInt(1_000_000)).padStart(6, "0");
   // One statement, so two requests at once can't both get past the limits.
+  // The minute's wait only applies while the last code still works. Once it's used, the next browser needs its own.
   const [allowed] = await db()`
     insert into login_codes as l (member_id, code_hash, expires_at)
     values (${m.id}, ${codeHash(m.id, code)}, now() + ${MINUTES} * interval '1 minute')
@@ -25,7 +26,7 @@ export async function sendCode(email: string): Promise<void> {
       code_hash = excluded.code_hash, expires_at = excluded.expires_at, attempts = 0, sent_at = now(),
       hour_started_at = case when l.hour_started_at < now() - interval '1 hour' then now() else l.hour_started_at end,
       sent_this_hour = case when l.hour_started_at < now() - interval '1 hour' then 1 else l.sent_this_hour + 1 end
-    where l.sent_at < now() - interval '1 minute'
+    where (l.code_hash is null or l.sent_at < now() - interval '1 minute')
       and (l.sent_this_hour < ${MAX_PER_HOUR} or l.hour_started_at < now() - interval '1 hour')
     returning 1`;
   if (!allowed) return;

@@ -25,7 +25,7 @@ export function Login({ email, message }: { email: string | null; message?: stri
   return (
     <>
       <h1>Check your email</h1>
-      <p>If {email} is on the family list, a 6-digit code is on its way. It can take a minute, and may land in junk.</p>
+      <p>If {email} is on the family list, a 6-digit code is on its way. It can take a minute, and may land in junk. If nothing comes, wait a minute, then start again.</p>
       {said && <p className="banner" role="status">{said}</p>}
       <form action={verifyCode} className="stack">
         <label>Code<input className="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,8}" maxLength={8} title="6 digits" required autoFocus /></label>
