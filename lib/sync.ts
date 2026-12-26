@@ -9,7 +9,7 @@ import { fetchOura, ouraOAuth, revokeOura } from "./providers/oura.ts";
 import { fetchWhoop, revokeWhoop, whoopOAuth } from "./providers/whoop.ts";
 import type { DayRow, ProviderName } from "./types.ts";
 
-export type Secret = Tokens | { apiKey: string } | { keyHash: string };
+export type Secret = Tokens | { apiKey: string } | { keyHash: string; workoutsKeyHash?: string };
 export const HISTORY_DAYS = 40;
 const RECENT_DAYS = 4; // devices upload late, so look back a little every time
 
@@ -67,10 +67,11 @@ export async function syncMember(memberId: string): Promise<"ok" | "busy" | "fai
       const held = await tx`select 1 from connections where member_id = ${memberId} and lock_id = ${lock} for update`;
       if (!held.length) return;
       for (const r of rows) await tx`
-        insert into daily (member_id, day, steps, sleep_minutes, hrv, rhr)
-        values (${memberId}, ${r.day}, ${r.steps ?? null}, ${r.sleep_minutes ?? null}, ${r.hrv ?? null}, ${r.rhr ?? null})
+        insert into daily (member_id, day, steps, workout_minutes, sleep_minutes, hrv, rhr)
+        values (${memberId}, ${r.day}, ${r.steps ?? null}, ${r.workout_minutes ?? null}, ${r.sleep_minutes ?? null}, ${r.hrv ?? null}, ${r.rhr ?? null})
         on conflict (member_id, day) do update set
-          steps = coalesce(excluded.steps, daily.steps), sleep_minutes = coalesce(excluded.sleep_minutes, daily.sleep_minutes),
+          steps = coalesce(excluded.steps, daily.steps), workout_minutes = coalesce(excluded.workout_minutes, daily.workout_minutes),
+          sleep_minutes = coalesce(excluded.sleep_minutes, daily.sleep_minutes),
           hrv = coalesce(excluded.hrv, daily.hrv), rhr = coalesce(excluded.rhr, daily.rhr)`;
       await tx`update connections set last_synced_at = now(), error = null, lock_id = null, lock_until = null where member_id = ${memberId}`;
     });

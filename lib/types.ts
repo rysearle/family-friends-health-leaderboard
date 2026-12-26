@@ -1,9 +1,10 @@
 export type ProviderName = "whoop" | "oura" | "garmin" | "apple";
-export type Metric = "steps" | "sleep" | "hrv" | "rhr";
+export type Metric = "steps" | "workouts" | "sleep" | "hrv" | "rhr";
 
 export type DayRow = {
   day: string;
   steps?: number | null;
+  workout_minutes?: number | null;
   sleep_minutes?: number | null;
   hrv?: number | null;
   rhr?: number | null;

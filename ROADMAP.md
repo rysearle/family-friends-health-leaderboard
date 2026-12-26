@@ -6,7 +6,6 @@
 - [ ] Switch on login by email code (built, waiting on the domain)
 - [ ] Rename the app to match the domain, with a home-screen icon based on the week dial
 - [ ] Move the app to the new address, including the Whoop and Oura redirects
-- [ ] Apple Health: build the shortcut on an iPhone and share its link
 
 ## Soon
 
@@ -25,3 +24,5 @@
 - [x] Weekly board, scored by the day, with a steps chart
 - [x] Week dial design
 - [x] Pull down to refresh
+- [x] Apple Health through an export app
+- [x] Workout minutes

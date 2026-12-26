@@ -28,14 +28,14 @@ strong, .pts, table { font-variant-numeric: tabular-nums; }
 .hero p { margin-inline: auto; text-wrap: pretty; } .hero p:last-child { margin-bottom: 0; }
 .dial { position: relative; width: min(100%, 25rem); }
 .dial > svg { display: block; width: 100%; }
-.dial > svg path { fill: none; stroke-width: 23; }
+.dial > svg path { fill: none; stroke-width: 21; }
 .slot { stroke: var(--slot); } .slot.past { stroke: var(--line); } .slot.now { stroke: #6b645b; }
 .dial .won { stroke: var(--c); stroke-dasharray: 1; animation: sweep .45s ease-out backwards; }
 @keyframes sweep { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .dial text { fill: var(--soft); font-size: 12px; font-weight: 500; } .dial text.on { fill: var(--ink); font-weight: 700; }
 .hub { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: .5rem; color: var(--soft); pointer-events: none; }
 .hub b { color: var(--ink); font-weight: 600; } .leaders { display: flex; gap: .5rem; }
-.leaders .glyph { font-size: 4.25rem; } .leaders > :not(:only-child) .glyph { font-size: 2.5rem; }
+.leaders .glyph { font-size: 3.75rem; } .leaders > :not(:only-child) .glyph { font-size: 2rem; }
 @media (min-width: 44rem) { .hero { grid-template-columns: 25rem 1fr; gap: 3rem; align-items: center; text-align: left; } .hero p { margin-inline: 0; } }
 
 .table { border: 1px solid var(--line); border-radius: .75rem; overflow: hidden; margin-bottom: 2.5rem; }
@@ -79,7 +79,7 @@ table { border-collapse: collapse; width: 100%; }
 .daily th:first-child { width: 17%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .daily .won { font-weight: 750; background: linear-gradient(var(--c), var(--c)) center bottom / calc(100% - 8px) 3px no-repeat; } .daily .open { color: var(--soft); }
 
-.vitals { display: grid; gap: .75rem; }
+.vitals { display: grid; gap: .75rem; } @media (min-width: 44rem) { .vitals { grid-template-columns: 1fr 1fr; } }
 .vitals > li { border: 1px solid var(--line); border-radius: .75rem; padding: .75rem 1rem .875rem; }
 .vitals ul { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
 .vitals li li { display: grid; align-content: start; } .vitals li li > span:first-child { color: var(--soft); font-size: .875rem; }
@@ -109,3 +109,5 @@ button:disabled { opacity: .6; cursor: default; }
 .pull.spinning svg { animation: spin .9s linear infinite; }
 @keyframes spin { from { transform: rotate(-90deg); } to { transform: rotate(270deg); } }
 @media (prefers-reduced-motion: reduce) { .dial .won { animation: none; } .pull.spinning svg { animation-duration: 3s; } }
+a.button { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem 1.125rem; border-radius: .5rem; font-weight: 600; text-decoration: none; }
+div.banner { margin: .75rem 0 1rem; }

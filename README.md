@@ -18,26 +18,33 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
 3. Copy `.env.example` to `.env.local`, fill in `DATABASE_URL`, and run `npm run db:setup`.
 4. Register the two developer apps. Redirect addresses must match exactly:
    - Whoop, https://developer-dashboard.whoop.com: `https://YOUR-APP/api/oauth/whoop`, with scopes
-     `offline read:cycles read:sleep read:recovery`
-   - Oura, https://cloud.ouraring.com/oauth/applications: `https://YOUR-APP/api/oauth/oura`, with scopes `personal daily`
+     `offline read:cycles read:sleep read:recovery read:workout`
+   - Oura, https://cloud.ouraring.com/oauth/applications: `https://YOUR-APP/api/oauth/oura`, with scopes `personal daily workout`
    - Garmin needs no app. Each person makes a Personal API key and pastes it in.
 5. Add every variable from `.env.example` to Vercel for Production only (previews then show sample data), with `APP_URL` set to the real address, then redeploy.
 6. Open `/admin`, enter `ADMIN_SECRET`, add each person and send them their link.
 
 ## Apple Health
 
-Apple has no online service for Health data, so an iPhone sends it with a Shortcut. Build it once with
-[docs/apple-shortcut.md](docs/apple-shortcut.md), then share it with everyone who needs it. It posts to `/api/apple`
-with that person's own key, which can only add data and can't read any.
+Apple has no online service for Health data, so an iPhone has to send it. Each person makes a key in settings, which can only
+add their own data. There are two ways to send it, both to `/api/apple`:
+
+- **An export app.** [Health Auto Export](https://apps.apple.com/app/id1115567069) (paid after a trial) can be set up from
+  the settings page in a couple of taps, with one automation for daily stats and one for workouts. [Marrow](https://marrowhealthapp.com) (free) sends the same format, set up by hand.
+- **A Shortcut**, built with [docs/apple-shortcut.md](docs/apple-shortcut.md). Free, but fiddly, and it doesn't send workouts.
 
 ## How the scoring works
 
 - Weeks run Monday to Sunday and start again at zero.
-- Each finished day gives one point for most steps and one for longest sleep, so there are 14 a week. Ties both score.
+- Each finished day gives one point each for most steps, most workout minutes and longest sleep, so there are 21 a week. Ties both score.
 - A day is finished once it has ended for everyone, wherever they are. Today's steps show, but don't score yet.
 - A point needs at least two people with data for that day.
 - The steps and sleep rankings use the average over finished days. You need at least half of them to be ranked.
+- Workouts are any tracked session, strength included. Walks count as steps instead, and rest, chores and treatments (such as
+  a sauna) are left out. Overlapping sessions count once. The workout ranking is the week's total, today included.
+- For anyone sending workouts, a day without one is 0. Nobody gets the point on a day when no one trained.
 - HRV and resting heart rate aren't ranked. Last night's number is compared with that person's own previous 30 days.
+  Apple HRV is the average of the last 7 finished days, because Apple Watch readings vary a lot from day to day.
 
 ## Updating
 
