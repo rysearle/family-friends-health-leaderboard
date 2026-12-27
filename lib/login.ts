@@ -1,13 +1,13 @@
 import { randomInt } from "node:crypto";
 import { mac, safeEqual } from "./crypto.ts";
 import { db } from "./db.ts";
-import { env } from "./env.ts";
+import { sendEmail } from "./email.ts";
 import { APP_NAME } from "./messages.ts";
 import type { Member } from "./types.ts";
 
 const MINUTES = 10, MAX_GUESSES = 5, MAX_PER_HOUR = 5;
 
-export const emailLoginReady = () => Boolean(process.env.RESEND_API_KEY && process.env.LOGIN_EMAIL_FROM);
+export { emailReady as emailLoginReady } from "./email.ts";
 export const cleanEmail = (s: string) => s.trim().toLowerCase();
 export const looksLikeEmail = (s: string) => s.length <= 254 && /^[^\s@,<>"]+@[^\s@,<>"]+\.[^\s@,<>"]+$/.test(s);
 /** Six digits are easy to try offline, so they're keyed with APP_SECRET, which isn't in the database. */
@@ -31,15 +31,10 @@ export async function sendCode(email: string): Promise<void> {
       and (l.sent_this_hour < ${MAX_PER_HOUR} or l.hour_started_at < now() - interval '1 hour')
     returning 1`;
   if (!allowed) return;
-  const res = await fetch(`${process.env.RESEND_API_HOST ?? "https://api.resend.com"}/emails`, {
-    method: "POST", signal: AbortSignal.timeout(10_000),
-    headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      from: env("LOGIN_EMAIL_FROM"), to: [m.email], subject: `${code} is your ${APP_NAME} code`,
-      text: `Hi ${m.name},\n\nYour ${APP_NAME} code is ${code}\n\nType it into the app within ${MINUTES} minutes. If you didn't ask for it, you can ignore this email. Don't share the code with anyone.\n`,
-    }),
+  await sendEmail({
+    to: m.email!, subject: `${code} is your ${APP_NAME} code`,
+    text: `Hi ${m.name},\n\nYour ${APP_NAME} code is ${code}\n\nType it into the app within ${MINUTES} minutes. If you didn't ask for it, you can ignore this email. Don't share the code with anyone.\n`,
   });
-  if (!res.ok) throw new Error(`Resend returned ${res.status}`);
 }
 
 /** Uses up a guess, then checks it. A right code works once. */

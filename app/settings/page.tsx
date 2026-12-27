@@ -5,8 +5,9 @@ import { appleSetup, DeviceConnect } from "@/components/device-connect.tsx";
 import { LookFields, type Everyone } from "@/components/look-fields.tsx";
 import { ShareFields } from "@/components/share-fields.tsx";
 import { Submit } from "@/components/submit.tsx";
-import { disconnect, logOut, saveProfile, saveSharing, startOAuth } from "@/lib/actions.ts";
+import { disconnect, logOut, saveEmails, saveProfile, saveSharing, startOAuth } from "@/lib/actions.ts";
 import { db } from "@/lib/db.ts";
+import { emailReady } from "@/lib/email.ts";
 import { isDemo } from "@/lib/env.ts";
 import { APP_NAME, MESSAGE, PROVIDER_NAME } from "@/lib/messages.ts";
 import { currentMember } from "@/lib/session.ts";
@@ -72,6 +73,15 @@ export default async function Settings({ searchParams }: { searchParams: Promise
           <Submit busy="Saving…">Save</Submit>
         </form>
       </section>
+      {m.email && m.weekly_email != null && emailReady() && (
+        <section>
+          <h2>Monday email</h2>
+          <form action={saveEmails} className="stack">
+            <label className="check"><input type="checkbox" name="weekly" defaultChecked={m.weekly_email} /><span>Email me last week’s result</span></label>
+            <Submit busy="Saving…">Save</Submit>
+          </form>
+        </section>
+      )}
       <section>
         <h2>Logging in</h2>
         <p>{m.email ? `To use another device, open ${APP_NAME} there and ask for a code at ${m.email}.` : "To use another device, open your invite link there."}</p>

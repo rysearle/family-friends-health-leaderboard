@@ -2,12 +2,14 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { DAYS, Daily, Points, Standings } from "@/components/board.tsx";
 import { WeekDial } from "@/components/week-dial.tsx";
+import { Wins } from "@/components/wins.tsx";
+import { loadCheers } from "@/lib/cheers.ts";
 import { loadPeople } from "@/lib/data.ts";
 import { isDemo } from "@/lib/env.ts";
 import { count, date, names } from "@/lib/format.ts";
 import { looks } from "@/lib/looks.ts";
 import { samplePeople } from "@/lib/sample.ts";
-import { HISTORY_WEEKS, pastWeeks } from "@/lib/score.ts";
+import { dayWins, HISTORY_WEEKS, pastWeeks } from "@/lib/score.ts";
 import { currentMember } from "@/lib/session.ts";
 import { savedWeeks } from "@/lib/weeks.ts";
 
@@ -17,7 +19,8 @@ const RACES = [["steps", "Steps", "Daily average", "day"], ["workouts", "Workout
 
 export default async function Week({ params }: { params: Promise<{ monday: string }> }) {
   const demo = isDemo();
-  if (!demo && !(await currentMember())) redirect("/");
+  const me = demo ? null : await currentMember();
+  if (!demo && !me) redirect("/");
   const { monday } = await params;
   const at = /^\d{4}-\d{2}-\d{2}$/.test(monday) ? Date.parse(`${monday}T00:00:00Z`) : NaN;
   if (Number.isNaN(at)) notFound();
@@ -27,6 +30,7 @@ export default async function Week({ params }: { params: Promise<{ monday: strin
   const people = demo ? samplePeople() : (await loadPeople(saved.some((s) => s.monday === monday) ? Math.max(recent, ago) : recent)).people;
   const all = pastWeeks(people, saved), i = all.findIndex((w) => w.from === monday), w = all[i];
   if (!w) notFound();
+  const wins = dayWins(people, saved, w.days), cheers = demo ? [] : await loadCheers(w.from, w.to);
   const look = looks(people), older = all[i + 1], newer = all[i - 1];
   return (
     <>
@@ -41,6 +45,7 @@ export default async function Week({ params }: { params: Promise<{ monday: strin
         </div>
       </header>
       <Points rows={w.overall} look={look} workouts={w.scored.includes(w.workouts)} />
+      <section><details><summary>Every win, and the reactions</summary><Wins {...{ wins, people, look, cheers }} me={me?.id ?? null} days /></details></section>
       <div className="boards">
         {RACES.filter(([k]) => w.scored.includes(w[k]) && w[k].rows.some((r) => r.score != null)).map(([k, title, note, unit]) => (
           <section key={k}>

@@ -16,3 +16,5 @@ export const MESSAGE: Record<string, string> = {
   nametaken: "Someone else already uses that name, so nothing was saved.",
   looktaken: "Someone else just picked that look, so nothing was saved. Choose another.",
 };
+/** Reactions to a win, with what a screen reader says. */
+export const CHEERS = [["🔥", "Fire"], ["👏", "Clapping"], ["💪", "Strong"], ["😂", "Laughing"]] as const;

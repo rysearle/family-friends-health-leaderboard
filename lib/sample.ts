@@ -1,5 +1,7 @@
 import { addDays, todayIn } from "./dates.ts";
-import type { Person } from "./score.ts";
+import type { Cheer } from "./cheers.ts";
+import { CHEERS } from "./messages.ts";
+import type { DayWin, Person } from "./score.ts";
 import type { ProviderName } from "./types.ts";
 
 /** Invented people and numbers, the same on every load, used when there is no database. */
@@ -28,3 +30,7 @@ export function samplePeople(): Person[] {
     make("c", "Jo", "garmin", 47, { steps: 9900, rest: 0.1, sleep: 437, hrv: 36, rhr: 61 }, { hrv: 0.12, rhr: -0.05 }),
   ];
 }
+
+/** The other two each react to the first win. */
+export const sampleCheers = (wins: DayWin[]): Cheer[] => wins.slice(0, 1).flatMap((w) => ["a", "b", "c"].filter((id) => !w.ids.includes(id))
+  .map((id, i) => ({ member_id: id, day: w.day, metric: w.metric, emoji: CHEERS[i]![0], winners: [...w.ids].sort().join(",") })));
