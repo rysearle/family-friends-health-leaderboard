@@ -2,7 +2,7 @@
 
 The health and fitness leaderboard for your family and friends.
 
-Whoop, Oura, Garmin and Apple Health in one weekly table. Next.js, Postgres, no other services.
+Whoop, Oura, Garmin and Apple Health in one weekly table, for as many groups ("pods") as you like. Next.js, Postgres, no other services.
 
 ## See it with sample data
 
@@ -24,7 +24,7 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
    - Oura, https://cloud.ouraring.com/oauth/applications: `https://YOUR-APP/api/oauth/oura`, with scopes `personal daily workout`
    - Garmin needs no app. Each person makes a Personal API key and pastes it in.
 5. Add every variable from `.env.example` to Vercel for Production only (previews then show sample data), with `APP_URL` set to the real address, then redeploy.
-6. Open `/admin`, enter `ADMIN_SECRET`, add each person and send them their link.
+6. Open `/admin`, enter `ADMIN_SECRET`, add yourself and open the link. Then invite everyone else from the pod's own page.
 
 ## Apple Health
 
@@ -49,9 +49,18 @@ add their own data. There are two ways to send it, both to `/api/apple`:
 - HRV and resting heart rate aren't ranked. Last night's number is compared with that person's own previous 30 days.
   Apple HRV is the average of the last 7 finished days, because Apple Watch readings vary a lot from day to day.
 
+## Pods
+
+- A pod is a group with its own leaderboard, past weeks and reactions. Someone can be in up to 10, and a pod holds up to 20 people.
+- People connect one device and choose what to share once. Both apply to every pod they're in.
+- Joining takes a pod's invite link. New people give a name and an email, and type in a code. Anyone already in can start pods.
+- Whoever starts a pod can rename it, remove people and replace the link. If they leave, whoever has been there longest takes over.
+- Only days from the one they joined on can score, so a newcomer can't change results that already stand.
+- New Whoop and Oura developer apps can each connect 10 people until those companies approve more.
+
 ## Profiles
 
-Everyone can change their own name, shape and colour in settings. Whoever picks first keeps it, and anyone who hasn't picked is
+Everyone can change their own name, shape and colour in settings. Whoever picks first keeps it among the people they share a pod with, and anyone who hasn't picked is
 given whatever is left. Tap a name for that person's last 8 weeks, scored with today's data and sharing choices.
 
 ## Reactions and the Monday email
@@ -69,10 +78,11 @@ ten minutes is skipped, or in the last minute if you pull down to refresh. The n
 ## Security
 
 - Tokens and keys are encrypted with `TOKEN_ENCRYPTION_KEY`, which lives only in the environment.
-- People log in with a 6-digit code sent to the email set for them in `/admin`. Codes last 10 minutes, work once, and stop
+- People log in with a 6-digit code sent to their email. Codes last 10 minutes, work once, and stop
   after 5 wrong guesses. Each person can get 5 an hour. Needs `RESEND_API_KEY` and `LOGIN_EMAIL_FROM`, such as
   `Outstepped <login@example.com>`.
-- Invite links also log people in, so treat them like passwords. Making a new one signs the old devices out.
+- Links made in `/admin` log people in, so treat them like passwords. Making a new one signs the old devices out.
+- A pod's invite link lets anyone who has it join. Removing someone changes it, and it can only send codes to 30 new addresses a day.
 - Stats someone hasn't shared are never sent to the browser.
 - Disconnecting deletes that person's numbers. Points from settled weeks stay, and hold no health data.
 - A week settles two days after it ends, to allow for late uploads. `/api/cron` then saves who won each day, and nothing changes it.

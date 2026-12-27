@@ -3,21 +3,20 @@ import { DAYS, Daily, Name, Points, Standings } from "@/components/board.tsx";
 import { Face } from "@/components/glyph.tsx";
 import { HomeScreen } from "@/components/home-screen.tsx";
 import { Login } from "@/components/login.tsx";
+import { NoPod, PodMenu } from "@/components/pod-menu.tsx";
 import { Refresh } from "@/components/refresh.tsx";
 import { StepsChart } from "@/components/steps-chart.tsx";
 import { WeekDial } from "@/components/week-dial.tsx";
 import { Wins, weekday } from "@/components/wins.tsx";
 import { loadCheers } from "@/lib/cheers.ts";
-import { loadPeople } from "@/lib/data.ts";
 import { addDays } from "@/lib/dates.ts";
 import { count, date, names } from "@/lib/format.ts";
 import { looks, type Look } from "@/lib/looks.ts";
-import { isDemo } from "@/lib/env.ts";
-import { sampleCheers, samplePeople } from "@/lib/sample.ts";
+import { boardOf, here } from "@/lib/here.ts";
+import { sampleCheers } from "@/lib/sample.ts";
 import { emailLoginReady } from "@/lib/login.ts";
 import { dayWins, sendsWorkouts, vital, weekly, type Person } from "@/lib/score.ts";
-import { currentMember, loginEmail } from "@/lib/session.ts";
-import { savedWeeks } from "@/lib/weeks.ts";
+import { loginEmail } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -38,17 +37,18 @@ function Reading({ p, metric, unit, label, look }: { p: Person; metric: "hrv" | 
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
-  const demo = isDemo();
-  const me = demo ? null : await currentMember();
-  if (!demo && !me) {
-    return <Login ready={emailLoginReady()} email={await loginEmail()} message={(await searchParams).m} />;
+  const at = await here();
+  if (!at) {
+    const to = await loginEmail();
+    return <Login ready={emailLoginReady()} email={to && !to.invite ? to.email : null} message={(await searchParams).m} />;
   }
-  const { people, oldestSync } = demo ? { people: samplePeople(), oldestSync: null } : await loadPeople();
-  const saved = demo ? [] : await savedWeeks();
+  const { demo, me, pod } = at;
+  if (!pod) return <NoPod />;
+  const { people, oldestSync, saved } = await boardOf(at, pod);
   const w = weekly(people, saved);
   const latest = addDays(w.today, -1), earlier = w.finished.filter((d) => d !== latest).reverse();
   const wins = dayWins(people, saved, [latest]), before = dayWins(people, saved, earlier);
-  const cheers = demo ? sampleCheers(wins) : await loadCheers(earlier.at(-1) ?? latest, latest);
+  const cheers = demo ? sampleCheers(wins) : await loadCheers(pod.id, earlier.at(-1) ?? latest, latest);
   const look = looks(people);
   const lead = w.overall.filter((r) => r.rank === 1 && r.points > 0).map((r) => r.name);
   const left = 7 - w.finished.length;
@@ -57,9 +57,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
   const top = w.overall.filter((r) => r.rank === 1 && r.points > 0);
   return (
     <>
+      <PodMenu pods={at.pods} pod={pod} />
       {demo && <p className="banner">Sample people and numbers. Nothing is connected yet.</p>}
       {mine && !mine.provider && <p className="banner">You’re in, but not in the running yet. <Link href="/settings">Connect your device</Link></p>}
       {mine?.provider && mine.provider !== "garmin" && !sendsWorkouts(mine) && <p className="banner">Workouts count now, but yours aren’t coming through. <Link href="/settings">Add them in settings</Link></p>}
+      {people.length < 2 && <p className="banner">It’s just you so far, and a day needs two people to have a winner. <Link href="/pod">Invite people</Link></p>}
       <HomeScreen />
       <header className="hero">
         <WeekDial days={w.days} labels={DAYS} finished={w.finished} today={w.today} races={[w.steps, w.workouts, w.sleep]} look={look}
@@ -74,8 +76,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ m
       {wins.length > 0 && (
         <section>
           <h2>{weekday(latest)}’s wins</h2>
-          <Wins {...{ wins, people, look, cheers }} me={me?.id ?? null} />
-          {before.length > 0 && <details><summary>Earlier this week</summary><Wins wins={before} {...{ people, look, cheers }} me={me?.id ?? null} days /></details>}
+          <Wins pod={pod.id} {...{ wins, people, look, cheers }} me={me?.id ?? null} />
+          {before.length > 0 && <details><summary>Earlier this week</summary><Wins pod={pod.id} wins={before} {...{ people, look, cheers }} me={me?.id ?? null} days /></details>}
         </section>
       )}
       <div className="boards">

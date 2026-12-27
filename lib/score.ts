@@ -1,7 +1,9 @@
 import { addDays } from "./dates.ts";
 import type { DayRow, Metric, ProviderName } from "./types.ts";
 
-export type Person = { id: string; name: string; shape?: number | null; colour?: number | null; provider: ProviderName | null; today: string; share: Record<Metric, boolean>; days: DayRow[] };
+export type Person = { id: string; name: string; shape?: number | null; colour?: number | null; provider: ProviderName | null; today: string; share: Record<Metric, boolean>; days: DayRow[];
+  /** The day they joined this pod. Nothing earlier scores. */
+  from?: string | null };
 export type RaceMetric = "steps" | "workouts" | "sleep";
 export type RaceRow = {
   id: string; name: string;
@@ -45,7 +47,7 @@ function ranks(scores: number[]): number[] {
 /** `finished` holds only days that are over for everyone. Each is worth one point, and a tie gives one to each. `days` is the whole week. `saved` replaces the winners once a week is settled. */
 export function race(people: Person[], metric: RaceMetric, finished: string[], days = finished, saved?: Wins): Race {
   const workouts = metric === "workouts";
-  const read = (p: Person, day: string) => value(p, metric, day) ?? (workouts && sendsWorkouts(p) ? 0 : null);
+  const read = (p: Person, day: string) => p.from && day < p.from ? null : value(p, metric, day) ?? (workouts && sendsWorkouts(p) ? 0 : null);
   const racers = people.filter((p) => p.provider && p.share[metric]);
   const winners: Wins = { ...saved };
   if (!saved) for (const day of finished) {
@@ -152,7 +154,7 @@ export function history(people: Person[], id: string, saved: SavedWeek[] = []) {
   const p = people.find((x) => x.id === id)!, today = sharedToday(people), monday = mondayOf(today);
   const oldest = addDays(monday, -7 * (HISTORY_WEEKS - 1));
   const shared = (["steps", "workouts", "sleep"] as const).filter((m) => p.share[m]);
-  const mine = p.days.filter((d) => d.day >= oldest && d.day <= p.today && shared.some((m) => d[FIELD[m]] != null));
+  const mine = p.days.filter((d) => d.day >= oldest && d.day >= (p.from ?? "") && d.day <= p.today && shared.some((m) => d[FIELD[m]] != null));
   const won = new Set<string>();
   const weeks = Array.from({ length: HISTORY_WEEKS }, (_, i) => addDays(monday, -7 * i)).flatMap((from) => {
     const w = weekOf(people, from, today, saved), row = w.overall.find((r) => r.id === id)!;

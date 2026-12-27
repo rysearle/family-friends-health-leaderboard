@@ -26,14 +26,23 @@ export async function signInAdmin() {
 export async function signOut() {
   (await cookies()).delete("member");
 }
-/** The address a code was sent to, so only the browser that asked can use it. */
-export async function setLoginEmail(email: string | null) {
+/** The address a code was sent to, and the invite link it was for, so only the browser that asked can use it. */
+export type LoginEmail = { email: string; invite?: string };
+export async function setLoginEmail(to: LoginEmail | null) {
   const jar = await cookies();
-  if (email) jar.set("login", seal("login", email, 900), opts(900));
+  if (to) jar.set("login", seal("login", to, 900), opts(900));
   else jar.delete("login");
 }
-export async function loginEmail() {
-  return unseal<string>("login", (await cookies()).get("login")?.value);
+export async function loginEmail(): Promise<LoginEmail | null> {
+  const to = unseal<LoginEmail | string>("login", (await cookies()).get("login")?.value);
+  return typeof to === "string" ? { email: to } : to; // a plain address is from before pods
+}
+/** The pod on screen. Only a preference, so it's checked against the pods they're in each time. */
+export async function setPod(id: string) {
+  (await cookies()).set("pod", id, opts(YEAR));
+}
+export async function chosenPod() {
+  return (await cookies()).get("pod")?.value;
 }
 export type OAuthState = { state: string; memberId: string; provider: string; joining?: boolean };
 export async function setOAuthState(s: OAuthState) {

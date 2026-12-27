@@ -8,23 +8,19 @@ import { savedWeeks } from "./weeks.ts";
 export type Cheer = { member_id: string; day: string; metric: RaceMetric; emoji: string; winners: string };
 export const winnersKey = (ids: string[]) => [...ids].sort().join(",");
 
-/** Null until the table is made, and the buttons stay hidden. */
-export async function loadCheers(from: string, to: string): Promise<Cheer[] | null> {
-  try {
-    return [...await db()<Cheer[]>`select member_id, day::text as day, metric, emoji, winners from cheers where day between ${from} and ${to} order by sent_at`];
-  } catch (e) {
-    if ((e as { code?: string }).code === "42P01") return null;
-    throw e;
-  }
+export async function loadCheers(podId: string, from: string, to: string): Promise<Cheer[]> {
+  return [...await db()<Cheer[]>`select member_id, day::text as day, metric, emoji, winners from pod_cheers where pod_id = ${podId} and day between ${from} and ${to} order by sent_at`];
 }
 
-/** Checks the win is real and isn't their own. */
-export async function setCheer(memberId: string, day: string, metric: string, emoji: string, on: boolean): Promise<boolean> {
+/** Checks they're in the pod, the win is real and isn't their own. */
+export async function setCheer(podId: string, memberId: string, day: string, metric: string, emoji: string, on: boolean): Promise<boolean> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day)) || !CHEERS.some(([e]) => e === emoji)) return false;
-  const win = dayWins((await loadPeople(HISTORY_WEEKS * 7 + 14)).people, await savedWeeks(), [day]).find((w) => w.metric === metric);
+  const { people } = await loadPeople(podId, HISTORY_WEEKS * 7 + 14);
+  if (!people.some((p) => p.id === memberId)) return false;
+  const win = dayWins(people, await savedWeeks(podId), [day]).find((w) => w.metric === metric);
   if (!win || win.ids.includes(memberId)) return false;
-  if (on) await db()`insert into cheers (member_id, day, metric, emoji, winners) values (${memberId}, ${day}, ${metric}, ${emoji}, ${winnersKey(win.ids)})
-    on conflict (member_id, day, metric, emoji) do update set winners = excluded.winners`;
-  else await db()`delete from cheers where member_id = ${memberId} and day = ${day} and metric = ${metric} and emoji = ${emoji}`;
+  if (on) await db()`insert into pod_cheers (pod_id, member_id, day, metric, emoji, winners) values (${podId}, ${memberId}, ${day}, ${metric}, ${emoji}, ${winnersKey(win.ids)})
+    on conflict (pod_id, member_id, day, metric, emoji) do update set winners = excluded.winners`;
+  else await db()`delete from pod_cheers where pod_id = ${podId} and member_id = ${memberId} and day = ${day} and metric = ${metric} and emoji = ${emoji}`;
   return true;
 }

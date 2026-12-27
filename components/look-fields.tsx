@@ -1,7 +1,6 @@
-import { COLOUR_NAMES, looks, SHAPE_NAMES, taken, type Picks } from "@/lib/looks.ts";
+import { COLOUR_NAMES, looks, SHAPE_NAMES, taken, type Everyone } from "@/lib/looks.ts";
 import { Glyph } from "./glyph.tsx";
 
-export type Everyone = (Picks & { name: string })[];
 /** Name, shape and colour. Goes inside a form with the class "look", which colours the shapes to match. */
 export function LookFields({ me, name, everyone, preview }: { me: string; name: string; everyone: Everyone; preview?: boolean }) {
   const others = everyone.filter((o) => o.id !== me), gone = taken(others), look = looks(everyone).get(me)!;

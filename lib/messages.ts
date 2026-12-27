@@ -14,6 +14,9 @@ export const MESSAGE: Record<string, string> = {
   saved: "Saved.",
   noname: "Add a name first.",
   nametaken: "Someone else already uses that name, so nothing was saved.",
+  newlink: "Here’s your new link. The old one has stopped working.",
+  removed: "Removed. The invite link has changed too, so they can’t use the old one.",
+  many: "You’re in as many pods as we allow. Leave one first.",
   looktaken: "Someone else just picked that look, so nothing was saved. Choose another.",
 };
 /** Reactions to a win, with what a screen reader says. */

@@ -86,10 +86,12 @@ export async function syncMember(memberId: string): Promise<"ok" | "busy" | "fai
 }
 const daysSince = (d: Date) => Math.floor((Date.now() - d.getTime()) / 86_400_000);
 
-/** Syncs whoever hasn't been tried in `olderThanMinutes`. */
-export async function syncStale(olderThanMinutes: number) {
-  const due = await db()`select member_id from connections
+/** Syncs whoever hasn't been tried in `olderThanMinutes`. With `forMember`, only them and the people they share a pod with. */
+export async function syncStale(olderThanMinutes: number, forMember?: string) {
+  const sql = db();
+  const due = await sql`select member_id from connections
     where provider <> 'apple' -- an iPhone sends its own data
-      and (last_attempt_at is null or last_attempt_at < now() - ${olderThanMinutes} * interval '1 minute')`;
+      and (last_attempt_at is null or last_attempt_at < now() - ${olderThanMinutes} * interval '1 minute')
+      ${forMember ? sql`and (member_id = ${forMember} or member_id in (select b.member_id from pod_members a join pod_members b on b.pod_id = a.pod_id where a.member_id = ${forMember}))` : sql``}`;
   return Promise.all(due.map((d) => syncMember(d.member_id)));
 }

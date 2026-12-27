@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppleConnect, AppleWorkouts } from "@/components/apple-connect.tsx";
 import { appleSetup, DeviceConnect } from "@/components/device-connect.tsx";
-import { LookFields, type Everyone } from "@/components/look-fields.tsx";
+import { LookFields } from "@/components/look-fields.tsx";
 import { ShareFields } from "@/components/share-fields.tsx";
 import { Submit } from "@/components/submit.tsx";
 import { disconnect, logOut, saveEmails, saveProfile, saveSharing, startOAuth } from "@/lib/actions.ts";
@@ -10,6 +10,7 @@ import { db } from "@/lib/db.ts";
 import { emailReady } from "@/lib/email.ts";
 import { isDemo } from "@/lib/env.ts";
 import { APP_NAME, MESSAGE, PROVIDER_NAME } from "@/lib/messages.ts";
+import { podmates } from "@/lib/pods.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   if (!m) redirect("/");
   const [c] = await db()`select provider, error, last_synced_at from connections where member_id = ${m.id}`;
   const [w] = await db()`select 1 from daily where member_id = ${m.id} and workout_minutes is not null limit 1`;
-  const everyone = await db()<Everyone>`select * from members order by created_at`;
+  const everyone = await podmates(m.id);
   const message = MESSAGE[(await searchParams).m ?? ""];
   return (
     <>
@@ -66,8 +67,8 @@ export default async function Settings({ searchParams }: { searchParams: Promise
         </form>
       </section>
       <section>
-        <h2>What your pod can see</h2>
-        <p className="note">Family and friends in your pod see what you turn on. Anything you leave off isn’t scored from now on. Points from settled weeks stay.</p>
+        <h2>What your pods can see</h2>
+        <p className="note">Everyone in every pod you’re in sees what you turn on. Anything you leave off isn’t scored from now on. Points from settled weeks stay.</p>
         <form action={saveSharing} className="stack">
           <ShareFields member={m} />
           <Submit busy="Saving…">Save</Submit>

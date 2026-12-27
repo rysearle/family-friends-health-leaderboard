@@ -2,6 +2,7 @@
 
 ## Next
 
+- [ ] Ask Whoop and Oura to allow more than 10 people each
 - [ ] Beat your usual: a point for passing your own 30-day average
 
 ## Soon
@@ -29,4 +30,5 @@
 - [x] Past weeks, saved once they settle
 - [x] Reactions to each day's wins
 - [x] A Monday email with last week's result
+- [x] Pods: start your own, switch between them, and invite people with a link
 - [x] Profiles, with your own name, shape and colour, and a page for each person

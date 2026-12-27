@@ -16,6 +16,6 @@ export async function POST(req: Request) {
     await db()`update members set timezone = ${timezone} where id = ${m.id}`;
   }
   // Pulling down asks for fresh numbers, so it only waits a minute between checks.
-  const results = await syncStale(pull === true ? 1 : 10);
+  const results = await syncStale(pull === true ? 1 : 10, m.id);
   return Response.json({ synced: results.filter((r) => r === "ok").length });
 }
