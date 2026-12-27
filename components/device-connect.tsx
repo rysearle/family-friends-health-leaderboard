@@ -1,6 +1,7 @@
 import { connectGarmin, startOAuth } from "@/lib/actions.ts";
 import { appUrl } from "@/lib/env.ts";
-import { PROVIDER_NAME } from "@/lib/messages.ts";
+import { APP_NAME, PROVIDER_NAME } from "@/lib/messages.ts";
+import { fitbitReady } from "@/lib/providers/signin.ts";
 import { AppleConnect } from "./apple-connect.tsx";
 import { Submit } from "./submit.tsx";
 
@@ -18,6 +19,17 @@ export function DeviceConnect({ only, joining }: { only?: string; joining?: bool
         {(["whoop", "oura"] as const).filter((p) => !only || only === p).map((p) => (
           <form key={p} action={startOAuth}><input type="hidden" name="provider" value={p} />{hidden}<Submit busy="Opening…">Connect {PROVIDER_NAME[p]}</Submit></form>
         ))}
+        {(!only || only === "fitbit") && fitbitReady() && (
+          <details open={only === "fitbit"}>
+            <summary>Connect Fitbit</summary>
+            <ol className="steps">
+              <li>Sign in with the Google account you use for Fitbit. Pixel Watch works too.</li>
+              <li>Google will say it hasn’t verified this app, because it’s a small private one. Choose Advanced, then Go to {APP_NAME}.</li>
+              <li>Tick every box, then Continue. This app can only read your data, never change it.</li>
+            </ol>
+            <form action={startOAuth} className="stack"><input type="hidden" name="provider" value="fitbit" />{hidden}<Submit busy="Opening…">Continue with Google</Submit></form>
+          </details>
+        )}
         {(!only || only === "garmin") && (
           <details open={only === "garmin"}>
             <summary>Connect Garmin</summary>

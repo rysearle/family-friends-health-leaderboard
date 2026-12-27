@@ -12,7 +12,7 @@ create table if not exists members (
 );
 create table if not exists connections (
   member_id uuid primary key references members(id) on delete cascade,
-  provider text not null check (provider in ('whoop','oura','garmin','apple')),
+  provider text not null check (provider in ('whoop','oura','fitbit','garmin','apple')),
   secret text not null,               -- encrypted, see lib/crypto.ts
   last_synced_at timestamptz,
   last_attempt_at timestamptz,
@@ -55,9 +55,9 @@ alter table daily add column if not exists long_workouts int;
 alter table members add column if not exists weekly_email boolean not null default true;
 alter table members add column if not exists weekly_sent date; -- the Monday of the last week they were sent
 
--- Apple Health. Safe to run on a database that already has the tables above.
+-- Apple Health and Fitbit. Safe to run on a database that already has the tables above.
 alter table connections drop constraint if exists connections_provider_check;
-alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','garmin','apple'));
+alter table connections add constraint connections_provider_check check (provider in ('whoop','oura','fitbit','garmin','apple'));
 
 -- Pods. Safe to run again. The first run puts everyone already here in one pod and copies its past weeks and reactions.
 create table if not exists pods (

@@ -1,6 +1,6 @@
 export const APP_NAME = "Outstepped";
 export const TAGLINE = "The health and fitness leaderboard for your family and friends.";
-export const PROVIDER_NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", garmin: "Garmin", apple: "Apple Health" };
+export const PROVIDER_NAME: Record<string, string> = { whoop: "Whoop", oura: "Oura", fitbit: "Fitbit", garmin: "Garmin", apple: "Apple Health" };
 /** What a page says after a form or a sign-in sends someone back to it with ?m= */
 export const MESSAGE: Record<string, string> = {
   connected: "Connected. Your last 40 days are in.",
@@ -10,6 +10,7 @@ export const MESSAGE: Record<string, string> = {
   expired: "That sign-in took too long. Please connect again.",
   declined: "You didn’t finish connecting, so nothing was shared.",
   failed: "The sign-in didn’t go through. Please connect again.",
+  partial: "Google didn’t share everything the board needs. Connect again and tick every box on Google’s page.",
   disconnected: "Disconnected. Your numbers have been deleted from this app.",
   saved: "Saved.",
   noname: "Add a name first.",

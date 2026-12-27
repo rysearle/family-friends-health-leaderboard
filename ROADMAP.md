@@ -18,6 +18,7 @@
 ## Done
 
 - [x] Whoop, Oura and Garmin connections
+- [x] Fitbit, through the Google Health API
 - [x] Weekly board, scored by the day, with a steps chart
 - [x] Week dial design
 - [x] Pull down to refresh
