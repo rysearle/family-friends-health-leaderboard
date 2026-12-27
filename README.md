@@ -2,7 +2,7 @@
 
 The health and fitness leaderboard for your family and friends.
 
-Whoop, Oura, Garmin and Apple Health in one weekly table, for as many groups ("pods") as you like. Next.js, Postgres, no other services.
+Whoop, Oura, Fitbit, Garmin and Apple Health in one weekly table, for as many groups ("pods") as you like. Next.js, Postgres, no other services.
 
 ## See it with sample data
 
@@ -22,6 +22,7 @@ With no `DATABASE_URL` set, the app shows invented people and numbers.
    - Whoop, https://developer-dashboard.whoop.com: `https://YOUR-APP/api/oauth/whoop`, with scopes
      `offline read:cycles read:sleep read:recovery read:workout`
    - Oura, https://cloud.ouraring.com/oauth/applications: `https://YOUR-APP/api/oauth/oura`, with scopes `personal daily workout`
+   - Fitbit is optional and goes through Google: follow [docs/fitbit.md](docs/fitbit.md).
    - Garmin needs no app. Each person makes a Personal API key and pastes it in.
 5. Add every variable from `.env.example` to Vercel for Production only (previews then show sample data), with `APP_URL` set to the real address, then redeploy.
 6. Open `/admin`, enter `ADMIN_SECRET`, add yourself and open the link. Then invite everyone else from the pod's own page.
@@ -56,6 +57,7 @@ add their own data. There are two ways to send it, both to `/api/apple`:
 - Joining takes a pod's invite link. New people give a name and an email, and type in a code. Anyone already in can start pods.
 - Whoever starts a pod can rename it, remove people and replace the link. If they leave, whoever has been there longest takes over.
 - Only days from the one they joined on can score, so a newcomer can't change results that already stand.
+- Fitbit works for up to 100 people without Google verifying the app. Each of them sees a warning page first.
 - New Whoop and Oura developer apps can each connect 10 people until those companies approve more.
 
 ## Profiles

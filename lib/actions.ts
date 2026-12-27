@@ -14,8 +14,7 @@ import { createPod, firstPod, joinPod, leavePod, MAX_PEOPLE, podByCode, podmates
 import { garminToken } from "./providers/garmin.ts";
 import { ReconnectError } from "./providers/http.ts";
 import { authorizeUrl } from "./providers/oauth.ts";
-import { ouraOAuth } from "./providers/oura.ts";
-import { whoopOAuth } from "./providers/whoop.ts";
+import { signInService } from "./providers/signin.ts";
 import { currentMember, isAdmin, loginEmail, setLoginEmail, setOAuthState, setPod, signIn, signInAdmin, signOut } from "./session.ts";
 import { SAMPLE_PODS } from "./sample.ts";
 import { stopWeekly } from "./stop-email.ts";
@@ -88,7 +87,7 @@ export async function logOut() {
 
 export async function startOAuth(form: FormData) {
   const m = await need();
-  const config = text(form, "provider") === "whoop" ? whoopOAuth : ouraOAuth;
+  const config = signInService(text(form, "provider"))?.config ?? redirect("/settings");
   const state = randomToken();
   await setOAuthState({ state, memberId: m.id, provider: config.name, joining: joining(form) });
   redirect(authorizeUrl(config, state));

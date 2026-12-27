@@ -5,8 +5,7 @@ import { db } from "./db.ts";
 import { fetchGarmin } from "./providers/garmin.ts";
 import { ReconnectError } from "./providers/http.ts";
 import { refreshTokens, type Tokens } from "./providers/oauth.ts";
-import { fetchOura, ouraOAuth, revokeOura } from "./providers/oura.ts";
-import { fetchWhoop, revokeWhoop, whoopOAuth } from "./providers/whoop.ts";
+import { signInService } from "./providers/signin.ts";
 import type { DayRow, ProviderName } from "./types.ts";
 
 export type Secret = Tokens | { apiKey: string } | { keyHash: string; workoutsKeyHash?: string };
@@ -28,10 +27,10 @@ export async function saveConnection(memberId: string, provider: ProviderName, s
 export async function removeConnection(memberId: string) {
   const [c] = await db()`delete from connections where member_id = ${memberId} returning provider, secret`;
   await db()`delete from daily where member_id = ${memberId}`;
-  if (!c || c.provider === "garmin" || c.provider === "apple") return;
+  const service = c && signInService(c.provider);
+  if (!service) return;
   try {
-    const { access } = decrypt<Tokens>(c.secret, memberId);
-    await (c.provider === "whoop" ? revokeWhoop : revokeOura)(access);
+    await service.revoke(decrypt<Tokens>(c.secret, memberId));
   } catch { /* our copy is already gone, which is what matters */ }
 }
 
@@ -53,14 +52,14 @@ export async function syncMember(memberId: string): Promise<"ok" | "busy" | "fai
     if (c.provider === "garmin") {
       rows = await fetchGarmin(decrypt<{ apiKey: string }>(c.secret, memberId).apiKey, from, today);
     } else {
-      const config = c.provider === "whoop" ? whoopOAuth : ouraOAuth;
+      const service = signInService(c.provider)!;
       let t = decrypt<Tokens>(c.secret, memberId);
       if (t.expiresAt < Date.now() + 120_000) {
-        t = await refreshTokens(config, t);
+        t = await refreshTokens(service.config, t);
         // Store it before anything else can fail.
         await sql`update connections set secret = ${encrypt(t, memberId)} where member_id = ${memberId} and lock_id = ${lock}`;
       }
-      rows = await (c.provider === "whoop" ? fetchWhoop : fetchOura)(t.access, from, today);
+      rows = await service.fetch(t.access, from, today);
     }
     await sql.begin(async (tx) => {
       // If they disconnected or reconnected meanwhile, this lock is gone and the result is dropped.

@@ -1,9 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { safeEqual } from "@/lib/crypto.ts";
 import { appUrl, isDemo } from "@/lib/env.ts";
-import { exchangeCode } from "@/lib/providers/oauth.ts";
-import { ouraOAuth } from "@/lib/providers/oura.ts";
-import { whoopOAuth } from "@/lib/providers/whoop.ts";
+import { exchangeCode, PartialError } from "@/lib/providers/oauth.ts";
+import { signInService } from "@/lib/providers/signin.ts";
 import { currentMember, takeOAuthState } from "@/lib/session.ts";
 import { saveConnection, syncMember } from "@/lib/sync.ts";
 
@@ -18,12 +17,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ prov
   const code = q.get("code");
   if (!saved || !member || saved.memberId !== member.id || saved.provider !== provider || !safeEqual(saved.state, q.get("state") ?? "")) return back("expired");
   if (!code) return back("declined");
-  const config = provider === "whoop" ? whoopOAuth : ouraOAuth;
+  const config = signInService(provider)?.config;
+  if (!config) return back("failed");
   try {
     await saveConnection(member.id, config.name, await exchangeCode(config, code));
   } catch (e) {
     console.error(`connect failed: ${provider}: ${e instanceof Error ? e.message : "unknown"}`);
-    return back("failed");
+    return back(e instanceof PartialError ? "partial" : "failed");
   }
   return back((await syncMember(member.id)) === "ok" ? "connected" : "nosync");
 }

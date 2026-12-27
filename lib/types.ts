@@ -1,4 +1,4 @@
-export type ProviderName = "whoop" | "oura" | "garmin" | "apple";
+export type ProviderName = "whoop" | "oura" | "fitbit" | "garmin" | "apple";
 export type Metric = "steps" | "workouts" | "sleep" | "hrv" | "rhr";
 
 export type DayRow = {
