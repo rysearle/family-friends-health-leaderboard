@@ -1,5 +1,6 @@
 export type Look = { shape: number; colour: number };
 export type Picks = { id: string; shape?: number | null; colour?: number | null };
+export type Everyone = (Picks & { name: string })[];
 
 export const SHAPE_NAMES = ["Burst", "Petals", "Half-moons", "Peaks", "Diamond", "Ring"];
 export const COLOUR_NAMES = ["Pink", "Gold", "Blue", "Green", "Violet", "Orange"];
@@ -8,14 +9,17 @@ const N = SHAPE_NAMES.length; // as many shapes as colours
 const valid = (n: number | null | undefined): n is number => Number.isInteger(n) && n! >= 0 && n! < N;
 const count = (all: Look[], k: keyof Look, n: number) => all.filter((l) => l[k] === n).length;
 
-/** What everyone looks like. Picks always stand, and anyone who hasn't picked gets whatever keeps them easiest to tell apart. Expects people in the order they joined. */
+/** What everyone looks like. A pick stands, and anyone who hasn't picked gets whatever keeps them easiest to tell apart.
+ * Two people who picked the same colour in different pods can meet in a third. There, the one who joined later is given another. Expects people in the order they joined. */
 export function looks(people: Picks[]): Map<string, Look> {
   const out = new Map<string, Look>();
   const usual = new Map(people.map((p, i) => [p.id, i % N]));
-  const waiting: Picks[] = [];
+  const waiting: Picks[] = [], clash: Picks[] = [];
+  const spare = new Set(people.map((p) => p.colour).filter(valid)).size < N;
   for (const p of people) {
-    if (valid(p.shape) && valid(p.colour)) out.set(p.id, { shape: p.shape, colour: p.colour });
-    else waiting.push(p);
+    if (!valid(p.shape) || !valid(p.colour)) waiting.push(p);
+    else if ([...out.values()].some((l) => l.colour === p.colour && (spare || l.shape === p.shape))) clash.push(p);
+    else out.set(p.id, { shape: p.shape, colour: p.colour });
   }
   // Those whose usual look is still free keep it, so one person's pick moves as few others as possible.
   const moved = waiting.filter((p) => {
@@ -24,13 +28,13 @@ export function looks(people: Picks[]): Map<string, Look> {
     out.set(p.id, { shape: n, colour: n });
     return false;
   });
-  for (const p of moved) {
-    const all = [...out.values()], n = usual.get(p.id)!;
+  for (const p of [...clash, ...moved]) {
+    const all = [...out.values()], n = usual.get(p.id)!, own = valid(p.shape) && valid(p.colour) ? p.shape : null;
     let best: { look: Look; cost: number } | null = null;
     for (let i = 0; i < N * N; i++) {
       const look = { shape: (n + Math.floor(i / N)) % N, colour: (n + i) % N };
       const same = all.filter((l) => l.shape === look.shape && l.colour === look.colour).length;
-      const cost = same * 10_000 + count(all, "colour", look.colour) * 100 + count(all, "shape", look.shape);
+      const cost = same * 10_000 + count(all, "colour", look.colour) * 100 + count(all, "shape", look.shape) + (own != null && look.shape !== own ? 50 : 0);
       if (!best || cost < best.cost) best = { look, cost };
     }
     out.set(p.id, best!.look);

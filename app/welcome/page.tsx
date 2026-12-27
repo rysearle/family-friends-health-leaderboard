@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppleConnect } from "@/components/apple-connect.tsx";
 import { appleSetup, DeviceConnect } from "@/components/device-connect.tsx";
 import { Intro } from "@/components/intro.tsx";
-import { LookFields, type Everyone } from "@/components/look-fields.tsx";
+import { LookFields } from "@/components/look-fields.tsx";
 import { Back, Screen } from "@/components/screen.tsx";
 import { ShareFields } from "@/components/share-fields.tsx";
 import { Submit } from "@/components/submit.tsx";
@@ -12,6 +12,7 @@ import { db } from "@/lib/db.ts";
 import { isDemo } from "@/lib/env.ts";
 import { looks } from "@/lib/looks.ts";
 import { MESSAGE, PROVIDER_NAME } from "@/lib/messages.ts";
+import { podmates } from "@/lib/pods.ts";
 import { currentMember } from "@/lib/session.ts";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export default async function Welcome({ searchParams }: { searchParams: Promise<
   const said = MESSAGE[m ?? ""] && <p className="banner" role="status">{MESSAGE[m ?? ""]}</p>;
   const from = <input type="hidden" name="from" value="welcome" />;
 
-  const everyone = await db()<Everyone>`select * from members order by created_at`;
+  const everyone = await podmates(me.id);
 
   if (step === "share") {
     return (

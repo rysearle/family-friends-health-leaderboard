@@ -8,7 +8,7 @@ import { Face } from "./glyph.tsx";
 export const weekday = (day: string) => new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 
 /** Who won what, with a row of reactions under each. `cheers` is null when they can't be saved yet. */
-export function Wins({ wins, people, look, cheers, me, days }: { wins: DayWin[]; people: Person[]; look: Map<string, Look>; cheers: Sent[] | null; me: string | null; days?: boolean }) {
+export function Wins({ pod, wins, people, look, cheers, me, days }: { pod: string; wins: DayWin[]; people: Person[]; look: Map<string, Look>; cheers: Sent[] | null; me: string | null; days?: boolean }) {
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? GONE;
   return (
     <ul className="wins">
@@ -21,7 +21,7 @@ export function Wins({ wins, people, look, cheers, me, days }: { wins: DayWin[];
           <li key={w.day + w.metric}>
             <span className="faces">{w.ids.map((id) => <Face key={id} {...look.get(id)} />)}</span>
             <span className="who">{title}{days && <small>{weekday(w.day)}</small>}</span>
-            {cheers && <Cheer day={w.day} metric={w.metric} title={title} others={others} mine={got.filter((c) => c.member_id === me).map((c) => c.emoji)} own={!!me && w.ids.includes(me)} />}
+            {cheers && <Cheer pod={pod} day={w.day} metric={w.metric} title={title} others={others} mine={got.filter((c) => c.member_id === me).map((c) => c.emoji)} own={!!me && w.ids.includes(me)} />}
           </li>
         );
       })}

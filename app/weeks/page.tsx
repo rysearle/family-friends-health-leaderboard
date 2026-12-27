@@ -1,27 +1,24 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Face } from "@/components/glyph.tsx";
-import { loadPeople } from "@/lib/data.ts";
-import { isDemo } from "@/lib/env.ts";
+import { boardOf, here } from "@/lib/here.ts";
 import { count, date, names } from "@/lib/format.ts";
 import { looks } from "@/lib/looks.ts";
-import { samplePeople } from "@/lib/sample.ts";
 import { HISTORY_WEEKS, pastWeeks } from "@/lib/score.ts";
-import { currentMember } from "@/lib/session.ts";
-import { savedWeeks } from "@/lib/weeks.ts";
 
 export const dynamic = "force-dynamic";
 
 export default async function Weeks() {
-  const demo = isDemo();
-  if (!demo && !(await currentMember())) redirect("/");
-  const people = demo ? samplePeople() : (await loadPeople(HISTORY_WEEKS * 7 + 14)).people;
-  const weeks = pastWeeks(people, demo ? [] : await savedWeeks()), look = looks(people);
+  const at = await here();
+  if (!at?.pod) redirect("/");
+  const { people, saved } = await boardOf(at, at.pod, HISTORY_WEEKS * 7 + 14);
+  const weeks = pastWeeks(people, saved), look = looks(people);
   const won = people.map((p) => ({ ...p, n: weeks.filter((w) => w.final && w.top.some((t) => t.id === p.id)).length })).filter((p) => p.n).sort((a, b) => b.n - a.n);
   return (
     <>
       <p><Link href="/">Back to the leaderboard</Link></p>
       <h1>Past weeks</h1>
+      {at.pods.length > 1 && <p>{at.pod.name}</p>}
       {!weeks.length && <p>The first result shows here once a week is over.</p>}
       {won.length > 0 && (
         <section>

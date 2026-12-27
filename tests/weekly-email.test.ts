@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { addDays } from "../lib/dates.ts";
 import { looks } from "../lib/looks.ts";
 import { dayWins, pastWeeks, type Person } from "../lib/score.ts";
-import { compose, fact } from "../lib/weekly-email.ts";
+import { compose, fact, type PodWeek } from "../lib/weekly-email.ts";
 
 const MON = "2027-02-01", TODAY = "2027-02-08"; // a Monday
 const share = { steps: true, workouts: true, sleep: true, hrv: true, rhr: true };
@@ -13,8 +13,9 @@ const pair = (won: number[]): Person[] => ["a", "b"].map((id) => ({
   days: won.flatMap((n, w) => Array.from({ length: 7 }, (_, d) => ({ day: addDays(MON, d - 7 * w), steps: (d < n) === (id === "a") ? 9123 : 4567 }))),
 }));
 const weeks = (won: number[]) => pastWeeks(pair(won), []);
-const mail = (id: string, won = [5, 2], cheers: Parameters<typeof compose>[0]["cheers"] = [], people = pair(won)) =>
-  compose({ me: people.find((p) => p.id === id)!, weeks: pastWeeks(people, []), look: looks(people), cheers, url: "https://example.com", stop: "https://example.com/stop" });
+const result = (name: string, people: Person[], cheers: PodWeek["cheers"] = []): PodWeek => ({ pod: { id: name.replace(/\W/g, ""), name }, weeks: pastWeeks(people, []), look: looks(people), cheers });
+const mail = (id: string, won = [5, 2], cheers: PodWeek["cheers"] = [], people = pair(won)) =>
+  compose({ me: people.find((p) => p.id === id)!, results: [result("Family", people, cheers)], url: "https://example.com", stop: "https://example.com/stop" });
 
 test("email: the fun fact", () => {
   assert.equal(fact(weeks([5, 6, 4, 1])), "That’s 3 weeks in a row for A.");
@@ -43,4 +44,11 @@ test("email: counts cheers for your own wins only, from other people", () => {
 });
 test("wins: one for each point, and none for a day still going", () => {
   assert.deepEqual(dayWins(pair([5]), [], [MON, addDays(MON, 6), TODAY]), [{ day: MON, metric: "steps", ids: ["a"] }, { day: addDays(MON, 6), metric: "steps", ids: ["b"] }]);
+});
+test("email: one email covers several pods, each by name", () => {
+  const people = pair([5, 2]), m = compose({ me: people[0]!, results: [result("Family", people), result("<b>Runners", pair([1, 6]))], url: "https://example.com", stop: "https://example.com/stop" });
+  assert.equal(m.subject, "Who won the week in your pods");
+  assert.match(m.text, /FAMILY\n\nYou won the week[^]*RUNNERS\n\nB won the week/);
+  assert.equal(m.html.includes("<b>Runners"), false);
+  assert.match(m.text, /https:\/\/example\.com\/open\/Family\/2027-02-01/);
 });

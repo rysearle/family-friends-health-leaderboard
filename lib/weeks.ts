@@ -2,27 +2,20 @@ import { loadPeople } from "./data.ts";
 import { db } from "./db.ts";
 import { HISTORY_WEEKS, toSave, type SavedWeek } from "./score.ts";
 
-const noTable = (e: unknown) => (e as { code?: string }).code === "42P01";
-
-/** Settled weeks. Until the table is made there are none, and every week is worked out as before. */
-export async function savedWeeks(): Promise<SavedWeek[]> {
-  try {
-    return [...await db()<SavedWeek[]>`select monday::text as monday, winners from weeks`];
-  } catch (e) {
-    if (noTable(e)) return [];
-    throw e;
-  }
+/** A pod's settled weeks. */
+export async function savedWeeks(podId: string): Promise<SavedWeek[]> {
+  return [...await db()<SavedWeek[]>`select monday::text as monday, winners from pod_weeks where pod_id = ${podId}`];
 }
 
-/** Runs after each day's sync. A week is only ever saved once. */
+/** Runs after each day's sync, for every pod. A week is only ever saved once. */
 export async function saveWeeks(): Promise<number> {
-  const [{ people }, saved] = [await loadPeople(HISTORY_WEEKS * 7 + 14), await savedWeeks()];
-  const due = toSave(people, saved), sql = db();
-  try {
-    for (const w of due) await sql`insert into weeks (monday, winners) values (${w.monday}, ${sql.json(w.winners)}) on conflict (monday) do nothing`;
-  } catch (e) {
-    if (noTable(e)) return 0;
-    throw e;
+  const sql = db();
+  let n = 0;
+  for (const { id } of await sql<{ id: string }[]>`select id from pods`) {
+    const { people } = await loadPeople(id, HISTORY_WEEKS * 7 + 14);
+    const due = toSave(people, await savedWeeks(id));
+    for (const w of due) await sql`insert into pod_weeks (pod_id, monday, winners) values (${id}, ${w.monday}, ${sql.json(w.winners)}) on conflict do nothing`;
+    n += due.length;
   }
-  return due.length;
+  return n;
 }

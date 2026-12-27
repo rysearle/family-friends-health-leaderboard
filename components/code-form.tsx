@@ -28,11 +28,11 @@ function Squares() {
     </label>
   );
 }
-export function CodeForm() {
-  return <form action={verifyCode} className="stack"><Squares /><Submit busy="Checking…">Log in</Submit></form>;
+export function CodeForm({ label }: { label: string }) {
+  return <form action={verifyCode} className="stack"><Squares /><Submit busy="Checking…">{label}</Submit></form>;
 }
 
-export function SendAgain({ email }: { email: string }) {
+export function SendAgain({ email, invite }: { email: string; invite?: string }) {
   const [left, set] = useState(WAIT);
   useEffect(() => {
     const t = setInterval(() => set((n) => Math.max(0, n - 1)), 1000);
@@ -40,7 +40,7 @@ export function SendAgain({ email }: { email: string }) {
   }, []);
   return (
     <form action={async (f) => { set(WAIT); await requestCode(f); }}>
-      <input type="hidden" name="email" value={email} /><input type="hidden" name="again" value="1" />
+      <input type="hidden" name="email" value={email} /><input type="hidden" name="again" value="1" />{invite && <input type="hidden" name="invite" value={invite} />}
       <button className="link" disabled={left > 0}>{left > 0 ? `Send a new code in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "Send a new code"}</button>
     </form>
   );

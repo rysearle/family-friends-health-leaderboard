@@ -5,7 +5,7 @@ import { Intro } from "./intro.tsx";
 import { Back, Screen } from "./screen.tsx";
 import { Submit } from "./submit.tsx";
 
-const MESSAGE: Record<string, string> = {
+export const MESSAGE: Record<string, string> = {
   code: "That code didn’t work. Check it, or ask for a new one if it’s more than 10 minutes old.",
   email: "That doesn’t look like an email address.",
   expired: "That took too long. Ask for a new code.",
@@ -31,15 +31,18 @@ export function Login({ email, message, ready }: { email: string | null; message
       </Screen>
     );
   }
+  return <CheckEmail email={email} said={said}>If <b>{email}</b> is signed up, a 6-digit code is on its way.</CheckEmail>;
+}
+export function CheckEmail({ email, invite, said, children }: { email: string; invite?: string; said?: string; children: React.ReactNode }) {
   return (
     <Screen back={<form action={forgetEmail}><button className="round" aria-label="Use a different email"><Back /></button></form>}>
       <div className="ask">
         <h1>Check your email</h1>
-        <p>If <b>{email}</b> is in the pod, a 6-digit code is on its way. It can take a minute, and may land in junk.</p>
+        <p>{children} It can take a minute, and may land in junk.</p>
       </div>
       {said && <p className="banner" role="status">{said}</p>}
-      <CodeForm />
-      <SendAgain email={email} />
+      <CodeForm label={invite ? "Join" : "Log in"} />
+      <SendAgain email={email} invite={invite} />
     </Screen>
   );
 }

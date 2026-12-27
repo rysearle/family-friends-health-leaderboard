@@ -5,13 +5,13 @@ import { names } from "@/lib/format.ts";
 import { CHEERS } from "@/lib/messages.ts";
 
 /** `others` holds the names of everyone else who sent each one. Your own win shows what you got, without the buttons. */
-export function Cheer({ day, metric, title, others, mine, own }: { day: string; metric: string; title: string; others: Record<string, string[]>; mine: string[]; own: boolean }) {
+export function Cheer({ pod, day, metric, title, others, mine, own }: { pod: string; day: string; metric: string; title: string; others: Record<string, string[]>; mine: string[]; own: boolean }) {
   const [sent, set] = useState(mine);
   const flip = (emoji: string, on: boolean) => set((s) => (on ? [...s.filter((x) => x !== emoji), emoji] : s.filter((x) => x !== emoji)));
   async function tap(emoji: string) {
     const on = !sent.includes(emoji);
     flip(emoji, on);
-    if (!(await cheer(day, metric, emoji, on).catch(() => false))) flip(emoji, !on);
+    if (!(await cheer(pod, day, metric, emoji, on).catch(() => false))) flip(emoji, !on);
   }
   const from = [...new Set(Object.values(others).flat()), ...(sent.length ? ["you"] : [])];
   if (own && !from.length) return null;

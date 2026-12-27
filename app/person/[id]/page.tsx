@@ -1,27 +1,23 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Face } from "@/components/glyph.tsx";
-import { loadPeople } from "@/lib/data.ts";
-import { isDemo } from "@/lib/env.ts";
+import { boardOf, here } from "@/lib/here.ts";
 import { count, date, hours, length } from "@/lib/format.ts";
 import { looks } from "@/lib/looks.ts";
-import { samplePeople } from "@/lib/sample.ts";
 import { history, HISTORY_WEEKS } from "@/lib/score.ts";
-import { currentMember } from "@/lib/session.ts";
-import { savedWeeks } from "@/lib/weeks.ts";
 
 export const dynamic = "force-dynamic";
 
 const BESTS = [["steps", "Most steps", (n: number) => n.toLocaleString("en")], ["workouts", "Longest workout day", length], ["sleep", "Longest sleep", hours]] as const;
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
-  const demo = isDemo(), me = demo ? null : await currentMember();
-  if (!demo && !me) redirect("/");
+  const at = await here();
+  if (!at?.pod) redirect("/");
   const { id } = await params;
-  const people = demo ? samplePeople() : (await loadPeople(HISTORY_WEEKS * 7 + 7)).people;
+  const { me } = at, { people, saved } = await boardOf(at, at.pod, HISTORY_WEEKS * 7 + 7);
   const p = people.find((x) => x.id === id);
   if (!p) notFound();
-  const h = history(people, id, demo ? [] : await savedWeeks()), now = h.weeks[0]!;
+  const h = history(people, id, saved), now = h.weeks[0]!;
   const cell = (shared: boolean, v: number | null, show: (n: number) => string) => (!shared || v == null ? <span aria-label={shared ? "No data" : "Not shared"}>·</span> : show(v));
   const hidden = ([["steps", "steps and workouts"], ["sleep", "sleep"]] as const).filter(([k]) => !p.share[k]).map(([, label]) => label);
   return (
@@ -31,7 +27,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
         <Face {...looks(people).get(id)!} size="big" />
         <div>
           <h1>{p.name}</h1>
-          <p>{!p.provider ? "No device connected" : `${count(now.points, "point")} this week`}{me?.id === id && <>. <Link href="/settings">Change your look</Link></>}</p>
+          <p>{at.pods.length > 1 && `${at.pod.name}. `}{!p.provider ? "No device connected" : `${count(now.points, "point")} this week`}{me?.id === id && <>. <Link href="/settings">Change your look</Link></>}</p>
         </div>
       </header>
       <ul className="facts">
